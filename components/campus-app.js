@@ -1,0 +1,85 @@
+'use client';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Avatar, Spinner } from '@radix-ui/themes';
+import { Layers, BarChart3, GraduationCap, LayoutDashboard, Monitor, ClipboardList, Wrench, Building2, Users, Bell, Plus, ArrowRight, Search, ChevronDown, X, Menu, LogOut, CheckCircle2, ShieldCheck, RefreshCw, Command, ArrowUpRight, CircleHelp, Settings2 } from 'lucide-react';
+import { roles, has } from '../lib/campus/catalog.js';
+import { Button, IconButton, Modal, Field, ErrorMessage, SearchBox, EquipmentScene, normalized } from './campus/ui.js';
+import { Home, Inventory, Tickets, Areas, People, Notifications } from './campus/views.js';
+import Analytics from './campus/analytics.js';
+import { RecordForm, TicketDetail, EquipmentDetail } from './campus/forms.js';
+
+const pageInfo={analytics:['Rendimiento y analíticas','Resultados y seguimiento de la operación.'],equipment:['Equipos','Todo tu inventario. Cada equipo en su lugar.'],tickets:['Solicitudes','Del primer reporte a la última revisión.'],work:['Tareas asignadas','Lo que te corresponde atender, con todo el contexto.'],areas:['Áreas','Organiza los espacios donde viven tus equipos.'],users:['Tu equipo','Personas, responsabilidades y accesos claros.'],notifications:['Notificaciones','Lo que cambió y lo que necesita tu atención.']};
+export default function CampusApp() {
+  const [config,setConfig]=useState(null),[db,setDb]=useState(null),[session,setSession]=useState(null);
+  const [page,setPage]=useState('dashboard');
+  const [modal,setModal]=useState(null),[error,setError]=useState(''),[toast,setToast]=useState(''),[loading,setLoading]=useState(false);
+  const generation=useRef(0);
+  const api=useCallback(async(path,options={})=>{
+    const headers={'Content-Type':'application/json'};
+    if(session)headers.Authorization=`Bearer ${await session.getIdToken()}`;
+    const response=await fetch(`/api/${path}`,{...options,headers,cache:'no-store'});
+    const body=await response.json();if(!response.ok)throw new Error(body.error||'No se pudo completar la operación.');return body;
+  },[config,session]);
+  const refresh=useCallback(async()=>{
+    const id=++generation.current;setLoading(true);
+    try{const data=await api('snapshot');if(id===generation.current){setDb(data);setError('');}}
+    catch(e){if(id===generation.current)setError(e.message);}finally{if(id===generation.current)setLoading(false);}
+  },[api]);
+  useEffect(()=>{fetch('/api/config').then(r=>{if(!r.ok)throw new Error();return r.json();}).then(setConfig).catch(()=>setError('No se pudo conectar con el servidor.'));},[]);
+  useEffect(()=>{
+    if(config?.mode!=='firebase')return;
+    let unsubscribe,cancelled=false;
+    import('../lib/campus/firebase-client').then(({clientAuth,onAuthStateChanged})=>{if(cancelled)return;unsubscribe=onAuthStateChanged(clientAuth(config.firebase),user=>{generation.current++;setDb(null);setSession(user);setModal(null);});}).catch(()=>setError('Revisa la configuración de Firebase.'));
+    return()=>{cancelled=true;unsubscribe?.();};
+  },[config]);
+  useEffect(()=>{if(config?.mode==='local'||session)refresh();},[config,session,refresh]);
+  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),4500);return()=>clearTimeout(timer);},[toast]);
+  useEffect(()=>{
+    const change=()=>{const next=window.location.hash.slice(1);if(['dashboard',...Object.keys(pageInfo)].includes(next))setPage(next);};
+    const keyboard=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();document.getElementById('workspace-search')?.focus();}};
+    change();window.addEventListener('hashchange',change);window.addEventListener('keydown',keyboard);return()=>{window.removeEventListener('hashchange',change);window.removeEventListener('keydown',keyboard);};
+  },[]);
+  const navigate=next=>{setPage(next);window.location.hash=next;};
+  const save=async(resource,input,id)=>{const result=await api(`${resource}${id?`/${id}`:''}`,{method:id?'PATCH':'POST',body:JSON.stringify(input)});await refresh();setToast(resource==='tickets'&&!id?'Reporte enviado. Administración recibirá el aviso.':'Cambios guardados');return result.data;};
+  const logout=async()=>{const {clientAuth,signOut}=await import('../lib/campus/firebase-client');await signOut(clientAuth(config.firebase));setDb(null);setSession(null);};
+  if(!config)return <Loading error={error} retry={()=>window.location.reload()}/>;
+  if(config.mode==='unconfigured'||(config.mode==='firebase'&&!session))return <Login config={config} globalError={error}/>;
+  if(!db)return <Loading error={error} retry={refresh} logout={session?logout:null}/>;
+  const user=db.me;
+  const nav=[['dashboard','Dashboard',LayoutDashboard,true],['equipment','Equipos',Monitor,has(user,'inventory.read')||has(user,'inventory.write')||db.equipment.length>0],['tickets',has(user,'tickets.manage')?'Solicitudes':'Mis reportes',ClipboardList,true],['work','Tareas asignadas',Wrench,user.role!=='admin'&&has(user,'tickets.work')],['analytics','Analíticas',BarChart3,has(user,'analytics.read')],['areas','Áreas',Building2,has(user,'areas.write')],['users','Personas y permisos',Users,user.role==='admin']].filter(n=>n[3]);
+  const active=page==='notifications'||nav.some(n=>n[0]===page)?page:'dashboard';
+  const openForm=(resource,record)=>setModal({kind:'form',resource,record});
+  const openTicket=record=>setModal({kind:'ticket',id:record.id});
+  const openEquipment=record=>setModal({kind:'equipment',id:record.id});
+  const unread=db.notifications.filter(n=>!n.read).length;
+  return <div className="campus-app"><header className="command-header"><div className="command-header-top"><a className="console-brand" href="#dashboard" onClick={()=>navigate('dashboard')}><span><Layers size={23}/></span><div>CONTROL<span>TI</span><small>GESTIÓN DE ACTIVOS Y SOPORTE</small></div></a><div className="header-search-wrap"><InlineSearch db={db} openEquipment={openEquipment} openTicket={openTicket}/></div><div className="command-account"><span className="connection-status"><i/>{config.mode==='firebase'?'Conectado':'Vista local'}</span><IconButton label="Actualizar datos" onClick={refresh} disabled={loading}><RefreshCw size={17} className={loading?'spin':''}/></IconButton><div className="bell-wrap"><IconButton label={`Notificaciones, ${unread} sin leer`} onClick={()=>navigate('notifications')}><Bell size={19}/></IconButton>{unread>0&&<b>{unread}</b>}</div><div className="account-divider"/><Avatar radius="full" size="2" fallback={user.name.slice(0,1)}/><div className="account-identity"><strong>{user.name}</strong><span>{roles[user.role]}</span></div>{config.mode==='firebase'&&<IconButton label="Cerrar sesión" onClick={logout}><LogOut size={17}/></IconButton>}</div></div><div className="command-header-bottom"><nav aria-label="Navegación principal">{nav.map(([key,label,Icon])=><a key={key} href={`#${key}`} onClick={()=>navigate(key)} aria-current={active===key?'page':undefined} className={active===key?'selected':''}><Icon size={17}/><span>{label}</span>{key==='tickets'&&db.tickets.some(t=>t.status==='Reportado')&&<b>{db.tickets.filter(t=>t.status==='Reportado').length}</b>}</a>)}</nav><button className="header-help" onClick={()=>setModal({kind:'help'})}><CircleHelp size={16}/><span>Guía de uso</span></button></div></header><div className="app-main">
+    <main className="workspace">{!['dashboard','analytics'].includes(active)&&<header className="page-header"><div><span className="overline">{['areas','users'].includes(active)?'ORGANIZACIÓN':'ESPACIO DE TRABAJO'}</span><h1>{active==='tickets'&&!has(user,'tickets.manage')?'Mis reportes':pageInfo[active][0]}</h1><p>{pageInfo[active][1]}</p></div>{active==='equipment'&&has(user,'inventory.write')&&<Button icon={Plus} onClick={()=>openForm('equipment')}>Registrar equipo</Button>}{active==='tickets'&&has(user,'tickets.create')&&<Button icon={Plus} onClick={()=>openForm('tickets')}>Reportar falla</Button>}{active==='areas'&&<Button icon={Plus} onClick={()=>openForm('areas')}>Agregar área</Button>}{active==='users'&&<Button icon={Plus} onClick={()=>openForm('users')}>Agregar persona</Button>}</header>}<ErrorMessage error={error}/>
+      {active==='dashboard'&&(has(user,'analytics.read')?<Analytics db={db} overview navigate={navigate} openForm={openForm} openTicket={openTicket}/>:<Home db={db} navigate={navigate} openForm={openForm} openTicket={openTicket}/>)}
+      {active==='analytics'&&has(user,'analytics.read')&&<Analytics db={db} navigate={navigate} openForm={openForm} openTicket={openTicket}/>}
+      {active==='equipment'&&<Inventory db={db} openForm={openForm} openEquipment={openEquipment}/>}
+      {['tickets','work'].includes(active)&&<Tickets key={active} db={db} work={active==='work'} openTicket={openTicket} openForm={openForm}/>}
+      {active==='areas'&&<Areas db={db} openForm={openForm}/>}
+      {active==='users'&&<People db={db} openForm={openForm}/>}
+      {active==='notifications'&&<Notifications db={db} onOpen={async n=>{try{if(!n.read)await save('notifications',{read:true},n.id);openTicket({id:n.ticketId});}catch(e){setError(e.message);}}}/>}
+      <footer className="workspace-footer"><span>Hecho para que tu espacio de trabajo siga funcionando.</span><span>Control TI <span className="footer-dot"/>Inventario & soporte</span></footer>
+    </main></div>
+    {modal?.kind==='form'&&<RecordForm resource={modal.resource} record={modal.record} db={db} save={save} onClose={()=>setModal(null)}/>}
+    {modal?.kind==='ticket'&&<TicketDetail ticket={db.tickets.find(t=>t.id===modal.id)} db={db} save={save} onClose={()=>setModal(null)}/>}
+    {modal?.kind==='equipment'&&<EquipmentDetail record={db.equipment.find(e=>e.id===modal.id)} db={db} onEdit={record=>openForm('equipment',record)} onClose={()=>setModal(null)}/>}
+    {modal?.kind==='help'&&<Modal title="Un proceso de principio a fin." subtitle="Cada persona tiene un siguiente paso claro." onClose={()=>setModal(null)}><ol className="help-steps">{[['Reporta','Quien encuentra una falla indica el equipo y la ubicación.'],['Asigna','Administración define la prioridad, la persona y la fecha.'],['Atiende','El técnico registra el diagnóstico y lo que reparó.'],['Confirma','Quien reportó revisa el trabajo, lo evalúa o pide otra revisión.']].map(([title,text],i)=><li key={title}><span>{i+1}</span><div><h3>{title}</h3><p>{text}</p></div></li>)}</ol></Modal>}
+    
+    {toast&&<div className="app-toast" role="status"><CheckCircle2 size={19}/><span>{toast}</span><button aria-label="Cerrar aviso" onClick={()=>setToast('')}><X size={17}/></button></div>}
+  </div>;
+}
+function InlineSearch({db,openEquipment,openTicket}) {
+  const [query,setQuery]=useState(''),[open,setOpen]=useState(false);
+  const matches=[...db.equipment.map(e=>({...e,kind:'equipment',label:e.name,sub:e.inventory})),...db.tickets.map(t=>({...t,kind:'tickets',label:t.title,sub:t.code}))].filter(r=>query.trim()&&normalized(`${r.label} ${r.sub} ${r.location||''}`).includes(normalized(query))).slice(0,8);
+  const choose=r=>{setQuery('');setOpen(false);r.kind==='equipment'?openEquipment(r):openTicket(r);};
+  return <div className="inline-search" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}}><label><Search size={17}/><input id="workspace-search" aria-label="Buscar equipos o solicitudes" aria-controls="search-matches" aria-expanded={open&&!!query.trim()} placeholder="Buscar equipo, folio o ubicación…" value={query} onFocus={()=>setOpen(true)} onChange={e=>{setQuery(e.target.value);setOpen(true);}} onKeyDown={e=>{if(e.key==='Escape')setOpen(false);if(e.key==='ArrowDown'){e.preventDefault();document.querySelector('#search-matches button')?.focus();}}}/><kbd>⌘ K</kbd></label>{open&&query.trim()&&<div id="search-matches" className="inline-search-results"><header>{matches.length} resultados en tu acceso</header>{matches.map(r=><button key={r.id} onClick={()=>choose(r)}>{r.kind==='equipment'?<Monitor size={18}/>:<ClipboardList size={18}/>}<span><strong>{r.label}</strong><small>{r.sub} · {r.kind==='equipment'?'Equipo':'Solicitud'}</small></span><ArrowUpRight size={16}/></button>)}{!matches.length&&<p>No hay coincidencias para «{query}».</p>}</div>}</div>;
+}
+function Loading({error,retry,logout}) {return <div className="loading-screen"><span className="brand-mark"><Layers size={30}/></span><h1>control<span>ti</span></h1>{error?<><ErrorMessage error={error}/><Button onClick={retry}>Reintentar</Button>{logout&&<Button variant="secondary" onClick={logout}>Cerrar sesión</Button>}</>:<><Spinner size="3"/><p>Preparando tu espacio…</p></>}</div>;}
+function Login({config,globalError}) {
+  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const submit=async e=>{e.preventDefault();setBusy(true);setError('');try{const {login}=await import('../lib/campus/firebase-client');await login(config.firebase,email,password);}catch(e){setError(e.code==='auth/too-many-requests'?'Demasiados intentos. Espera un momento e intenta de nuevo.':'Revisa tu correo y contraseña e intenta de nuevo.');}finally{setBusy(false);}};
+  return <div className="login-layout"><section className="login-story"><a className="app-brand" href="/"><span className="brand-mark"><Layers size={29}/></span><div>control<span>ti</span><small>ACTIVOS Y SOPORTE</small></div></a><div className="login-story-copy"><span className="overline">EQUIPOS. PERSONAS. SOLUCIONES.</span><h1>Tu espacio de trabajo<br/>en buenas manos.</h1><p>Un lugar para cuidar cada equipo y resolver cada falla, juntos.</p><EquipmentScene/></div><footer><ShieldCheck size={16}/>El acceso correcto, para cada persona.</footer></section><section className="login-entry"><div><span className="login-welcome"><Layers size={25}/></span><span className="overline">BIENVENIDO A CONTROL TI</span><h2>{config.mode==='unconfigured'?'Casi estamos listos.':'Entra a tu espacio.'}</h2><p>{config.mode==='unconfigured'?'Falta conectar Firebase para habilitar el acceso de tu espacio de trabajo.':'Usa la cuenta que te asignó la administración.'}</p>{config.mode!=='unconfigured'&&<form onSubmit={submit}><Field label="Correo electrónico" type="email" required value={email} onChange={setEmail} autoComplete="username" placeholder="usuario@dominio.com"/><Field label="Contraseña" type="password" required value={password} onChange={setPassword} autoComplete="current-password"/><ErrorMessage error={error||globalError}/><Button type="submit" disabled={busy} icon={ArrowRight}>{busy?'Iniciando sesión…':'Iniciar sesión'}</Button></form>}<div className="login-help"><CircleHelp size={17}/><span>¿Necesitas una cuenta? Contacta a la administración de tu espacio de trabajo.</span></div></div><footer>Control TI · Inventario y soporte general</footer></section></div>;
+}

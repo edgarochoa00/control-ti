@@ -1,0 +1,4 @@
+{
+  "projects": {"default": "proyecto-ti-213d6"},
+  "targets": {"proyecto-ti-213d6": {"hosting": {"control-ti": ["control-ti-213d6"]}}}
+}

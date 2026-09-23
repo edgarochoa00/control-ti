@@ -1,0 +1,7 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // El acceso pasa por Next.js y Firebase Admin, que valida sesión y permisos.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
