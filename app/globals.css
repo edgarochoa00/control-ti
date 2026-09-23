@@ -209,3 +209,52 @@ html,body{background:var(--bg);color:var(--text)}
 
 @media(max-width:680px){.console-eyebrow{display:block;line-height:1.8;letter-spacing:1px}.console-eyebrow i{display:inline-block;margin:0 8px;vertical-align:middle}}
 @media(max-width:680px){.form-footer{display:flex;flex-wrap:wrap;gap:12px;padding:18px 22px}.form-footer>span{flex:1 0 100%;font-size:11px;line-height:1.5;color:#a4acb8}.form-footer>.action-button:first-of-type{margin-left:auto}.single-form .wizard-content{padding:24px}.dialog-heading{padding:22px}.dialog-heading>div{min-width:0}.dialog-heading h2{font-size:21px}}
+
+/* Keep dialog chrome outside the scrolling content, including Radix's padding. */
+.rt-DialogContent.app-dialog {
+  display:flex; flex-direction:column; padding:0; gap:0;
+  max-height:calc(100dvh - 64px); overflow:hidden; border-radius:16px;
+}
+.app-dialog .dialog-heading {
+  position:static; flex:none; padding:22px 26px; gap:18px;
+}
+.app-dialog .dialog-heading h2 { font-size:22px; line-height:1.3; }
+.app-dialog .dialog-description { font-size:13px; line-height:1.6; }
+.dialog-body { min-height:0; overflow:auto; overscroll-behavior:contain; }
+.dialog-body:has(>form) { display:flex; flex-direction:column; overflow:hidden; }
+.dialog-body>form { display:flex; flex-direction:column; min-height:0; }
+.dialog-body>form>.wizard-layout,.dialog-body>form>.single-form {
+  min-height:0; overflow:auto; overscroll-behavior:contain;
+}
+.app-dialog .form-footer { position:static; flex:none; padding:16px 26px; }
+.wizard-dialog .wizard-layout { display:block; }
+.wizard-dialog .wizard-sidebar { padding:18px 26px; border-right:0; border-bottom:1px solid var(--line); }
+.wizard-dialog .wizard-sidebar>.overline,.wizard-dialog .wizard-note { display:none; }
+.wizard-dialog .wizard-sidebar ol { display:flex; gap:20px; }
+.wizard-dialog .wizard-sidebar li { flex:1; margin:0; align-items:center; }
+.wizard-dialog .wizard-sidebar small { margin-top:2px; line-height:1.4; }
+.wizard-dialog .wizard-content { padding:24px 26px; }
+.wizard-dialog .step-heading { margin-bottom:20px; }
+.wizard-dialog .step-heading h3 { font-size:19px; }
+.wizard-dialog .permission-options { grid-template-columns:1fr 1fr; gap:4px 20px; padding:12px 16px; }
+.wizard-dialog .permission-options label { align-items:flex-start; padding:8px 0; }
+.wizard-dialog .permission-options .rt-CheckboxRoot { flex-shrink:0; margin-top:3px; }
+.scope-help { color:var(--text-secondary); font-size:13px; line-height:1.7; margin:-7px 0 18px; }
+.wizard-dialog .check-list { display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; margin-bottom:0; }
+.wizard-dialog .check-list p { grid-column:1/-1; line-height:1.7; }
+.wizard-dialog .check-list .rt-CheckboxRoot { flex-shrink:0; }
+.wizard-dialog .form-subtitle { margin:24px 0 16px; }
+@media(max-width:680px) {
+  .rt-DialogContent.app-dialog { max-height:calc(100dvh - 64px); border-radius:12px; }
+  .app-dialog .dialog-heading { padding:18px; }
+  .app-dialog .dialog-heading h2 { font-size:20px; }
+  .wizard-dialog .wizard-sidebar { padding:14px 18px; }
+  .wizard-dialog .wizard-sidebar ol { gap:10px; }
+  .wizard-dialog .wizard-sidebar li { gap:8px; }
+  .wizard-dialog .wizard-sidebar small { display:none; }
+  .wizard-dialog .wizard-sidebar strong { font-size:11px; }
+  .wizard-dialog .wizard-content { padding:20px 18px; }
+  .wizard-dialog .permission-options,.wizard-dialog .check-list { grid-template-columns:1fr; }
+  .app-dialog .form-footer { padding:14px 18px; gap:10px; }
+  .app-dialog .form-footer>span { flex:1 0 100%; }
+}

@@ -8,7 +8,7 @@ import { Home, Inventory, Tickets, Areas, People, Notifications } from './campus
 import Analytics from './campus/analytics.js';
 import { RecordForm, TicketDetail, EquipmentDetail } from './campus/forms.js';
 
-const pageInfo={analytics:['Rendimiento y analíticas','Resultados y seguimiento de la operación.'],equipment:['Equipos','Todo tu inventario. Cada equipo en su lugar.'],tickets:['Solicitudes','Del primer reporte a la última revisión.'],work:['Tareas asignadas','Lo que te corresponde atender, con todo el contexto.'],areas:['Áreas','Organiza los espacios donde viven tus equipos.'],users:['Tu equipo','Personas, responsabilidades y accesos claros.'],notifications:['Notificaciones','Lo que cambió y lo que necesita tu atención.']};
+const pageInfo={analytics:['Rendimiento y analíticas','Resultados y seguimiento de la operación.'],equipment:['Equipos','Todo tu inventario. Cada equipo en su lugar.'],tickets:['Solicitudes','Del primer reporte a la última revisión.'],work:['Tareas asignadas','Lo que te corresponde atender, con todo el contexto.'],areas:['Áreas','Define los departamentos, sedes o espacios de tu organización. Aquí puedes agregar y editar tus áreas.'],users:['Tu equipo','Personas, responsabilidades y accesos claros.'],notifications:['Notificaciones','Lo que cambió y lo que necesita tu atención.']};
 export default function CampusApp() {
   const [config,setConfig]=useState(null),[db,setDb]=useState(null),[session,setSession]=useState(null);
   const [page,setPage]=useState('dashboard');

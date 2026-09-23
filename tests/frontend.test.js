@@ -57,4 +57,18 @@ test('rediseño: navegación, alta guiada, búsqueda y reporte sin datos de empr
     const area=modal.getByLabelText(/En qué área/);await user.selectOptions(area,area.options[1].value);const equipment=modal.getByLabelText(/Qué equipo falla/);await user.selectOptions(equipment,equipment.options[1].value);await user.click(modal.getByRole('button',{name:'Continuar'}));await user.type(modal.getByLabelText(/Qué está fallando/),'La computadora no enciende');await user.type(modal.getByLabelText(/Describe lo que sucede/),'No responde al botón de encendido.');await user.click(modal.getByRole('button',{name:'Enviar reporte'}));await waitFor(()=>assert.equal(Boolean(screen.queryByRole('dialog')),false));await screen.findByRole('heading',{name:'La computadora no enciende'});
     await user.click(screen.getByRole('button',{name:/SOL-0001.*La computadora no enciende/}));const detail=within(screen.getByRole('dialog'));assert.ok(detail.getByRole('button',{name:'Asignar atención'}));await user.click(detail.getByRole('button',{name:'Cerrar ventana'}));
   });
+  await t.test('administración captura cuenta y contraseña dentro del sistema',async()=>{
+    await user.click(screen.getByRole('link',{name:'Personas y permisos'}));
+    await user.click(screen.getByRole('button',{name:'Agregar persona'}));
+    const modal=within(screen.getByRole('dialog'));
+    await user.type(modal.getByLabelText(/Nombre completo/),'Persona nueva');
+    await user.type(modal.getByLabelText(/Correo de la cuenta/),'nueva@example.com');
+    const password=modal.getByLabelText(/Contraseña inicial/);assert.equal(password.type,'password');
+    await user.type(password,'Inicial-segura-2026');
+    await user.click(modal.getByRole('button',{name:'Continuar'}));
+    await user.selectOptions(modal.getByLabelText('Alcance'),'all');
+    await user.click(modal.getByRole('button',{name:'Guardar'}));
+    await waitFor(()=>assert.equal(Boolean(screen.queryByRole('dialog')),false));
+    assert.ok(screen.getByText('nueva@example.com'));
+  });
 });

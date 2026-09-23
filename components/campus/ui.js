@@ -17,7 +17,7 @@ export function Badge({ value }) {
 }
 export function Modal({ title, subtitle, children, onClose, wide = false, className = '', busy = false }) {
   return <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose(); }}><Dialog.Content maxWidth={wide ? '920px' : '570px'} className={`app-dialog ${className}`} onInteractOutside={e => e.preventDefault()} aria-describedby={subtitle ? undefined : undefined}>
-    <header className="dialog-heading"><div><Dialog.Title as="h2">{title}</Dialog.Title><Dialog.Description className={subtitle ? 'dialog-description' : 'sr-only'}>{subtitle || title}</Dialog.Description></div><IconButton label="Cerrar ventana" onClick={onClose} disabled={busy}><X size={22}/></IconButton></header>{children}
+    <header className="dialog-heading"><div><Dialog.Title as="h2">{title}</Dialog.Title><Dialog.Description className={subtitle ? 'dialog-description' : 'sr-only'}>{subtitle || title}</Dialog.Description></div><IconButton label="Cerrar ventana" onClick={onClose} disabled={busy}><X size={22}/></IconButton></header><div className="dialog-body">{children}</div>
   </Dialog.Content></Dialog.Root>;
 }
 export function Field({ label, type = 'text', value, onChange, options, required, hint, className = '', ...props }) {

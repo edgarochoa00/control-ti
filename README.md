@@ -31,7 +31,7 @@ Los adaptadores de Firebase Authentication y Firestore están implementados. **L
 2. Habilitar correo/contraseña en Firebase Authentication y crear la cuenta inicial.
 3. Aplicar las reglas de `firestore.rules`, que bloquean acceso directo desde clientes. Las operaciones pasan por la API Next.js, que verifica el token y los permisos.
 4. Ejecutar `npm run admin:bootstrap -- usuario@dominio.com` para vincular la primera cuenta administrativa. El script rechaza crear otro administrador inicial si ya existe uno activo.
-5. Iniciar sesión y asignar los demás accesos desde «Personas y permisos». Las cuentas deben existir antes en Authentication.
+5. Iniciar sesión y asignar los demás accesos desde «Personas y permisos». Para una cuenta nueva, indicar una contraseña inicial de 12 a 128 caracteres; el servidor crea la cuenta en Authentication y registra sus permisos. Si el correo ya existe, conserva su contraseña. La contraseña no se guarda en Firestore ni en la bitácora. Si falla el guardado de permisos, se puede repetir el alta: la cuenta por sí sola no concede acceso al sistema.
 
 Colecciones: `campus_users`, `campus_areas`, `campus_equipment`, `campus_tickets`, `campus_events`, `campus_notifications` y `campus_meta`.
 
