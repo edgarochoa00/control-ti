@@ -19,7 +19,7 @@ export async function GET() {
     const snap = await db.collection('campus_meta').doc('state').get();
     adminTest = snap.exists ? 'ok_has_data' : 'ok_no_data';
   } catch (e) {
-    adminTest = `error:${e.code || e.message?.slice(0, 120)}`;
+    adminTest = { message: e.message, code: e.code, stack: e.stack };
   }
 
   return Response.json({ info, adminTest });
