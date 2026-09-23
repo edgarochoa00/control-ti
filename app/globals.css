@@ -258,3 +258,31 @@ html,body{background:var(--bg);color:var(--text)}
   .app-dialog .form-footer { padding:14px 18px; gap:10px; }
   .app-dialog .form-footer>span { flex:1 0 100%; }
 }
+
+.invitations-panel { padding:24px; margin-bottom:26px; }
+.invitations-panel>header { display:flex; align-items:flex-start; gap:14px; margin-bottom:22px; }
+.invitation-icon { color:var(--accent); padding:10px; background:var(--bg); border-radius:10px; }
+.invitations-panel h2 { font-size:19px; margin:0 0 8px; color:var(--text); }
+.invitations-panel p { font-size:13px; line-height:1.7; color:var(--text-secondary); }
+.invitation-create { display:flex; align-items:flex-start; gap:16px; }
+.invitation-create>.form-field { flex:1; }
+.invitation-create>.action-button { margin-top:25px; }
+.invitation-note { margin:16px 0; color:var(--muted); font-size:12px; line-height:1.7; }
+.invitation-result { padding:18px; border:1px solid var(--accent); border-radius:10px; margin-top:20px; }
+.invitation-result>div { display:flex; align-items:flex-end; gap:12px; margin-top:14px; }
+.invitation-result .form-field { flex:1; }
+.invitation-history { margin-top:20px; padding-top:18px; border-top:1px solid var(--line); }
+.invitation-history summary { cursor:pointer; font-size:13px; }
+.invitation-history ul { list-style:none; padding:0; }
+.invitation-history li { display:flex; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line); font-size:12px; }
+.invitation-history li>div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.invitation-history small { display:block; margin-top:7px; color:var(--muted); line-height:1.6; }
+.registration-page { min-height:100dvh; display:grid; place-items:center; padding:32px 20px; background:var(--bg); }
+.registration-card { width:100%; max-width:520px; padding:32px; border:1px solid var(--line); border-radius:18px; background:var(--panel); }
+.registration-brand { display:block; font-weight:700; color:var(--accent); text-decoration:none; margin-bottom:28px; }
+.registration-card h1 { font-size:27px; line-height:1.25; margin:12px 0; }
+.registration-card p { font-size:13px; line-height:1.8; color:var(--text-secondary); margin:14px 0; }
+.registration-card form,.registration-verify { display:flex; flex-direction:column; gap:18px; margin-top:24px; }
+.registration-home { display:inline-block; padding:12px 18px; margin-top:12px; background:var(--accent); color:#171717; border-radius:8px; text-decoration:none; }
+.registration-card .registration-notice { padding:12px; border:1px solid var(--line); border-radius:8px; }
+@media(max-width:680px) { .invitations-panel { padding:18px; }.invitation-create,.invitation-result>div { flex-direction:column; align-items:stretch; }.invitation-create>.action-button { margin:0; }.invitation-history li { flex-wrap:wrap; gap:10px; }.invitation-history li>div { flex-basis:100%; }.registration-card { padding:24px; }.registration-card h1 { font-size:24px; } }

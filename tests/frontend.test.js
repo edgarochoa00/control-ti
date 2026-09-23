@@ -71,4 +71,15 @@ test('rediseño: navegación, alta guiada, búsqueda y reporte sin datos de empr
     await waitFor(()=>assert.equal(Boolean(screen.queryByRole('dialog')),false));
     assert.ok(screen.getByText('nueva@example.com'));
   });
+  await t.test('administración genera y cancela una invitación desde personas',async()=>{
+    await user.type(screen.getByLabelText('Correo de la persona (opcional)'),'invitacion@example.com');
+    await user.click(screen.getByRole('button',{name:'Generar liga'}));
+    const link=await screen.findByLabelText('Liga de registro');
+    assert.match(link.value,/\/registro#[a-f0-9]{64}$/);
+    assert.ok(screen.getByText('Invitación lista para compartir'));
+    await user.click(screen.getByText(/Invitaciones generadas/));
+    await user.click(await screen.findByRole('button',{name:'Cancelar'}));
+    await screen.findByText('Cancelada');
+    assert.equal(screen.queryByLabelText('Liga de registro'),null);
+  });
 });

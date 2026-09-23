@@ -102,3 +102,22 @@ test('la vista local fija identidad en servidor y rechaza suplantación por cabe
     assert.equal((await api('GET','snapshot',undefined,undefined,'local-technician')).status,403);
   } finally {process.env.CAMPUS_TEST_IDENTITIES=original;}
 });
+
+test('API: invitaciones restringidas a administración y consulta pública sin datos privados', async()=>{
+  const registration=await import('../app/api/registration/route.js');
+  assert.equal((await api('POST','invitations',{},undefined,'local-requester')).status,403);
+  assert.equal((await api('GET','invitations',undefined,undefined,'local-requester')).status,403);
+  const created=await api('POST','invitations',{email:'invitado@example.com'});
+  assert.equal(created.status,201);
+  const token=created.body.data.token;
+  const inspect=async body=>registration.POST(new Request('http://localhost:3000/api/registration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+  const response=await inspect({action:'inspect',token});assert.equal(response.status,200);
+  const data=await response.json();assert.equal(data.emailRestricted,true);assert.equal(data.email,undefined);
+  assert.equal((await inspect({action:'redeem',token,name:'Persona',role:'admin'})).status,422);
+  assert.equal((await inspect({action:'inspect',token:'invalid'})).status,404);
+  const list=await api('GET','invitations');assert.ok(!JSON.stringify(list.body).includes(token));
+  const id=list.body.data.find(i=>i.email==='invitado@example.com').id;
+  assert.equal((await api('PATCH','invitations',{action:'cancel'},id,'local-requester')).status,403);
+  assert.equal((await api('PATCH','invitations',{action:'cancel'},id)).status,200);
+  assert.equal((await inspect({action:'inspect',token})).status,410);
+});

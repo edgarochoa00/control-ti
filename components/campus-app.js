@@ -1,4 +1,5 @@
 'use client';
+import Invitations from './campus/invitations.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Avatar, Spinner } from '@radix-ui/themes';
 import { Layers, BarChart3, GraduationCap, LayoutDashboard, Monitor, ClipboardList, Wrench, Building2, Users, Bell, Plus, ArrowRight, Search, ChevronDown, X, Menu, LogOut, CheckCircle2, ShieldCheck, RefreshCw, Command, ArrowUpRight, CircleHelp, Settings2 } from 'lucide-react';
@@ -59,7 +60,7 @@ export default function CampusApp() {
       {active==='equipment'&&<Inventory db={db} openForm={openForm} openEquipment={openEquipment}/>}
       {['tickets','work'].includes(active)&&<Tickets key={active} db={db} work={active==='work'} openTicket={openTicket} openForm={openForm}/>}
       {active==='areas'&&<Areas db={db} openForm={openForm}/>}
-      {active==='users'&&<People db={db} openForm={openForm}/>}
+      {active==='users'&&<><Invitations api={api}/><People db={db} openForm={openForm}/></>}
       {active==='notifications'&&<Notifications db={db} onOpen={async n=>{try{if(!n.read)await save('notifications',{read:true},n.id);openTicket({id:n.ticketId});}catch(e){setError(e.message);}}}/>}
       <footer className="workspace-footer"><span>Hecho para que tu espacio de trabajo siga funcionando.</span><span>Control TI <span className="footer-dot"/>Inventario & soporte</span></footer>
     </main></div>

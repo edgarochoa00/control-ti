@@ -33,7 +33,7 @@ Los adaptadores de Firebase Authentication y Firestore están implementados. **L
 4. Ejecutar `npm run admin:bootstrap -- usuario@dominio.com` para vincular la primera cuenta administrativa. El script rechaza crear otro administrador inicial si ya existe uno activo.
 5. Iniciar sesión y asignar los demás accesos desde «Personas y permisos». Para una cuenta nueva, indicar una contraseña inicial de 12 a 128 caracteres; el servidor crea la cuenta en Authentication y registra sus permisos. Si el correo ya existe, conserva su contraseña. La contraseña no se guarda en Firestore ni en la bitácora. Si falla el guardado de permisos, se puede repetir el alta: la cuenta por sí sola no concede acceso al sistema.
 
-Colecciones: `campus_users`, `campus_areas`, `campus_equipment`, `campus_tickets`, `campus_events`, `campus_notifications` y `campus_meta`.
+Colecciones: `campus_users`, `campus_areas`, `campus_equipment`, `campus_tickets`, `campus_events`, `campus_notifications`, `campus_invitations` y `campus_meta`.
 
 El adaptador inicial lee las colecciones en transacción para mantener las invariantes y serializa las escrituras mediante un documento de revisión. Antes de operar con grandes volúmenes debe sustituirse por consultas paginadas, agregados e índices específicos. No incluye adjuntos, correo externo, notificaciones push ni despliegue.
 
@@ -54,3 +54,11 @@ npm run build
 - `docs/legacy/`: respaldo del diseño anterior.
 
 El reporte Agrinova se usa exclusivamente como referencia estructural. No hay importación automática ni autorización para cargar sus registros.
+
+## Registro por invitación
+
+En «Personas y permisos», administración puede generar una liga de solicitante, copiarla y compartirla. Cada liga vence en 24 horas, se usa una sola vez y puede cancelarse. Un correo opcional restringe quién puede usarla. Las invitaciones pendientes aparecen en el historial; las ligas completas solo se muestran al generarlas.
+
+La persona abre `/registro`, crea una cuenta o inicia sesión con una existente, verifica su correo mediante el mensaje de Firebase y pulsa «Activar acceso». El servidor comprueba la cuenta y consume la invitación en la misma transacción que registra al solicitante. Solo concede `tickets.create`, con alcance a todas las áreas para ubicar la falla; no concede inventario ni acceso a reportes ajenos. Una invitación no modifica ni reactiva cuentas ya registradas.
+
+Se guardan hashes de las ligas en `campus_invitations`, cubierta por las mismas reglas de bloqueo de acceso directo. El secreto viaja en el fragmento de la liga, no en la ruta ni en parámetros de consulta. Las consultas públicas de registro leen solo la invitación y las identidades necesarias. Las invitaciones de un administrador desactivado o que perdió su rol dejan de permitir registros. La vista local permite crear/cancelar invitaciones, pero la activación requiere Firebase y correo verificado.
