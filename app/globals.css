@@ -286,3 +286,7 @@ html,body{background:var(--bg);color:var(--text)}
 .registration-home { display:inline-block; padding:12px 18px; margin-top:12px; background:var(--accent); color:#171717; border-radius:8px; text-decoration:none; }
 .registration-card .registration-notice { padding:12px; border:1px solid var(--line); border-radius:8px; }
 @media(max-width:680px) { .invitations-panel { padding:18px; }.invitation-create,.invitation-result>div { flex-direction:column; align-items:stretch; }.invitation-create>.action-button { margin:0; }.invitation-history li { flex-wrap:wrap; gap:10px; }.invitation-history li>div { flex-basis:100%; }.registration-card { padding:24px; }.registration-card h1 { font-size:24px; } }
+
+.equipment-review { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.filter-panel { flex-wrap:wrap; }
+.filter-panel>label { min-width:150px; }

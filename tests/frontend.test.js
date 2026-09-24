@@ -21,8 +21,8 @@ const collection=await import('../app/api/[resource]/route.js'),individual=await
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async(url,options={})=>{const parsed=new URL(url,'http://localhost:3000');if(parsed.pathname==='/api/config')return Response.json({mode:'local'});const[,,resource,id]=parsed.pathname.split('/');return(id?individual:collection)[options.method||'GET'](new Request(parsed,options),{params:Promise.resolve({resource,id})});};
 const artifact=path.join(process.cwd(),'tests',`.generated-design-${process.pid}.mjs`);
-const bundle=await build({entryPoints:['components/campus-app.js'],bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',loader:{'.js':'jsx'},external:['react','react-dom','react/jsx-runtime','lucide-react','@radix-ui/themes','firebase/*']});
-await writeFile(artifact,bundle.outputFiles[0].text);const {default:CampusApp}=await import(pathToFileURL(artifact).href);const {Theme}=await import('@radix-ui/themes');
+const bundle=await build({stdin:{contents:"export { default } from './components/campus-app.js'; export { Home, Inventory } from './components/campus/views.js'; export { RecordForm } from './components/campus/forms.js';",resolveDir:process.cwd(),loader:'jsx'},bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',loader:{'.js':'jsx'},external:['react','react-dom','react/jsx-runtime','lucide-react','@radix-ui/themes','firebase/*']});
+await writeFile(artifact,bundle.outputFiles[0].text);const {default:CampusApp,Home,Inventory,RecordForm}=await import(pathToFileURL(artifact).href);const {Theme}=await import('@radix-ui/themes');
 after(async()=>{cleanup();globalThis.fetch=originalFetch;dom.window.close();await rm(temporary,{recursive:true,force:true});await rm(artifact,{force:true});});
 
 test('rediseño: navegación, alta guiada, búsqueda y reporte sin datos de empresa', {timeout:40000},async t=>{
@@ -82,4 +82,66 @@ test('rediseño: navegación, alta guiada, búsqueda y reporte sin datos de empr
     await screen.findByText('Cancelada');
     assert.equal(screen.queryByLabelText('Liga de registro'),null);
   });
+});
+
+
+test('el inicio del técnico prioriza trabajo asignado y solo cuenta sus propias validaciones', async()=>{
+  cleanup();
+  const user=userEvent.setup({document:dom.window.document});
+  const me={id:'worker',active:true,role:'technician',permissions:['tickets.work','tickets.create'],scope:'all'};
+  const ticket=(id,requesterId,assigneeId,status)=>({id,title:id,code:id,requesterId,assigneeId,status,evaluations:[],priority:'Media',areaId:'a'});
+  const db={me,areas:[{id:'a',name:'Área de prueba'}],equipment:[],events:[],tickets:[
+    ticket('Trabajo asignado','other','worker','Asignado'),
+    ticket('Reporte propio','worker','another','Asignado'),
+    ticket('Revisión ajena','other','worker','Pendiente de validación'),
+    ticket('Validación propia','worker','another','Pendiente de validación'),
+  ]};
+  let destination;
+  render(React.createElement(Theme,null,React.createElement(Home,{db,navigate:page=>destination=page,openForm:()=>{},openTicket:()=>{}})));
+  assert.ok(screen.getByRole('heading',{name:'Tus trabajos pendientes'}));
+  assert.ok(screen.getByRole('button',{name:/Trabajo asignado/}));
+  assert.equal(screen.queryByRole('button',{name:/Reporte propio/}),null);
+  assert.equal(screen.queryByRole('button',{name:/Revisión ajena/}),null);
+  assert.match(screen.getByRole('button',{name:/Reparaciones que debes validar/}).textContent,/1$/);
+  await user.click(screen.getByRole('button',{name:'Ver mis trabajos'}));
+  assert.equal(destination,'work');
+  cleanup();
+});
+
+test('el inventario encuentra infraestructura, responsables y revisiones pendientes', async()=>{
+  cleanup();
+  const user=userEvent.setup({document:dom.window.document});
+  const db={me:{active:true,role:'admin'},areas:[{id:'a',name:'Área de prueba'}],equipment:[
+    {id:'r',name:'Router de prueba',inventory:'R-1',type:'Router',areaId:'a',location:'Sala norte',responsible:'Persona responsable',nextReview:'2000-01-01',status:'En uso'},
+    {id:'ap',name:'Acceso de prueba',inventory:'AP-1',type:'Punto de acceso',areaId:'a',status:'En uso'},
+    {id:'pc',name:'Computadora de prueba',inventory:'PC-1',type:'Computadora',areaId:'a',status:'En uso'},
+    {id:'old',name:'Equipo retirado',inventory:'R-2',type:'Router',areaId:'a',nextReview:'2000-01-01',status:'Dado de baja'},
+  ]};
+  render(React.createElement(Theme,null,React.createElement(Inventory,{db,openEquipment:()=>{},openForm:()=>{}})));
+  await user.click(screen.getByRole('button',{name:'Filtros'}));
+  await user.selectOptions(screen.getByLabelText('Filtrar por tipo'),'network');
+  assert.ok(screen.getByRole('heading',{name:'Router de prueba'}));
+  assert.ok(screen.getByRole('heading',{name:'Acceso de prueba'}));
+  assert.equal(screen.queryByRole('heading',{name:'Computadora de prueba'}),null);
+  await user.selectOptions(screen.getByLabelText('Filtrar por próxima revisión'),'Vencida');
+  assert.ok(screen.getByRole('heading',{name:'Router de prueba'}));
+  assert.equal(screen.queryByRole('heading',{name:'Acceso de prueba'}),null);
+  assert.equal(screen.queryByRole('heading',{name:'Equipo retirado'}),null);
+  await user.click(screen.getByRole('button',{name:'Limpiar'}));
+  const search=screen.getByRole('textbox',{name:'Buscar en los registros'});
+  await user.type(search,'persona responsable');
+  assert.ok(screen.getByRole('heading',{name:'Router de prueba'}));
+  assert.equal(screen.queryByRole('heading',{name:'Computadora de prueba'}),null);
+  await user.clear(search);await user.type(search,'sala norte');
+  assert.ok(screen.getByRole('heading',{name:'Router de prueba'}));
+  cleanup();
+});
+
+test('sin áreas el solicitante recibe una indicación que corresponde a su acceso',()=>{
+  cleanup();
+  const db={me:{active:true,role:'requester',permissions:['tickets.create'],scope:'all'},areas:[],equipmentOptions:[]};
+  render(React.createElement(Theme,null,React.createElement(RecordForm,{resource:'tickets',db,save:()=>{},onClose:()=>{}})));
+  assert.ok(screen.getByText(/Pide a administración que configure un área/));
+  assert.equal(screen.getByRole('button',{name:'Continuar'}).disabled,true);
+  cleanup();
 });

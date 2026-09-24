@@ -19,6 +19,8 @@ El inventario, las áreas y las solicitudes empiezan vacíos. Hay tres perfiles 
 - Dashboard operativo, inventario en tarjetas o tabla, solicitudes y seguimiento, áreas, personas y permisos, notificaciones.
 - Roles y permisos asignados por administración a cada cuenta, con alcance por área. «Tareas asignadas» aparece para personal con permiso de atención, no en la navegación del administrador.
 - Captura guiada de equipos y características por tipo; formularios de reporte, asignación, programación, atención, espera, resolución, devolución y evaluación.
+- Inventario con búsqueda por ubicación y responsable, filtro conjunto de redes e infraestructura y próximas revisiones visibles en fichas y lista. Las revisiones se clasifican según la fecha local; los equipos dados de baja muestran «No aplica».
+- Inicio del personal técnico centrado en sus trabajos asignados pendientes y contador de validaciones propias.
 - Analíticas por periodo y área: reportes, cierres, tiempos activos, tiempo hasta cierre, satisfacción, estados del inventario, carga del personal y exportación CSV del rendimiento técnico.
 
 Los pendientes y el inventario reflejan el estado actual. Reportes, cierres, intervenciones y evaluaciones se filtran por sus respectivas fechas. Las esperas no cuentan como atención activa. No se inventan porcentajes, comparaciones ni disponibilidad histórica.
@@ -54,6 +56,8 @@ npm run build
 - `docs/legacy/`: respaldo del diseño anterior.
 
 El reporte Agrinova se usa exclusivamente como referencia estructural. No hay importación automática ni autorización para cargar sus registros.
+
+La [evaluación de experiencia y alcance](docs/evaluacion-experiencia.md) detalla la cobertura por perfil, las mejoras aplicadas y las verificaciones pendientes antes de un piloto real.
 
 ## Registro por invitación
 
