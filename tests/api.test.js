@@ -14,6 +14,7 @@ async function api(method,resource,body,id,user='local-admin',extra={}) {
   const request=new Request(`http://localhost:3000/api/${resource}${id?`/${id}`:''}`,{method,headers:{'Content-Type':'application/json',...(user?{'x-campus-local-user':user}:{}),...extra},...(body!==undefined?{body:typeof body==='string'?body:JSON.stringify(body)}:{})});
   const response=await(id?individual:collection)[method](request,{params:Promise.resolve({resource,id})});return{status:response.status,body:await response.json()};
 }
+const survey={punctuality:'yes',problemSolved:'yes',attitude:'respectful',exceededTime:'no',communication:'clear',care:'yes'};
 const areaInput={name:'Área de prueba',building:'Edificio de prueba'};
 test('API: datos vacíos, identidad, permisos y flujo completo',async t=>{
   let area,equipment,ticket;
@@ -54,15 +55,19 @@ test('API: datos vacíos, identidad, permisos y flujo completo',async t=>{
     assert.equal((await api('PATCH','tickets',{action:'resolve',diagnosis:'Cable dañado',resolution:'Se sustituyó el cable'},ticket.id,'local-technician')).status,200);
   });
   await t.test('el solicitante devuelve y evalúa; ni el admin puede suplantarlo',async()=>{
-    assert.equal((await api('PATCH','tickets',{action:'accept',rating:5,comment:'Listo'},ticket.id)).status,403);
+    assert.equal((await api('PATCH','tickets',{action:'accept',survey,comment:'Listo'},ticket.id)).status,403);
     assert.equal((await api('PATCH','tickets',{action:'reject',comment:'Aún se apaga'},ticket.id,'local-requester')).status,200);
     await api('PATCH','tickets',{action:'start'},ticket.id,'local-technician');
     await api('PATCH','tickets',{action:'resolve',diagnosis:'Fuente inestable',resolution:'Se reemplazó la fuente'},ticket.id,'local-technician');
-    assert.equal((await api('PATCH','tickets',{action:'accept',rating:6,comment:'Listo'},ticket.id,'local-requester')).status,422);
-    const closed=await api('PATCH','tickets',{action:'accept',rating:5,comment:'Funciona correctamente'},ticket.id,'local-requester');
-    assert.equal(closed.body.data.status,'Cerrado');assert.equal(closed.body.data.evaluations.length,2);assert.ok(closed.body.data.closedAt);
+    assert.equal((await api('PATCH','tickets',{action:'accept',survey:{...survey,punctuality:'invalid'},comment:'Listo'},ticket.id,'local-requester')).status,422);
+    const closed=await api('PATCH','tickets',{action:'accept',survey,comment:'Funciona correctamente'},ticket.id,'local-requester');
+    assert.equal(closed.body.data.status,'Pendiente de calificación');assert.equal(closed.body.data.evaluations.length,2);assert.equal(closed.body.data.evaluations[1].rating,null);
+    const chief=(await api('POST','users',{name:'Jefe de taller',email:'chief@example.com',role:'chief',active:true,scope:'all'})).body.data;
+    const grade={action:'grade',evaluationId:closed.body.data.evaluations[1].id,rating:5,comment:'Evaluación y tiempos revisados'};
+    assert.equal((await api('PATCH','tickets',grade,ticket.id,'local-requester')).status,403);assert.equal((await api('PATCH','tickets',grade,ticket.id)).status,403);
+    const final=await api('PATCH','tickets',grade,ticket.id,chief.id);assert.equal(final.status,200);assert.equal(final.body.data.status,'Cerrado');assert.ok(final.body.data.closedAt);
     assert.equal((await api('PATCH','tickets',{action:'start'},ticket.id,'local-technician')).status,409);
-    const snapshot=(await api('GET','snapshot')).body;assert.ok(snapshot.events.some(e=>e.label==='Reparación aceptada'));assert.ok(snapshot.notifications.some(n=>n.title==='Reparación aceptada'));
+    const snapshot=(await api('GET','snapshot')).body;assert.ok(snapshot.events.some(e=>e.label==='Calificación del jefe de taller registrada'));assert.ok(snapshot.notifications.some(n=>n.title==='Calificación del jefe de taller registrada'));
   });
   await t.test('protege origen, identidad, bitácora y borrado',async()=>{
     assert.equal((await api('POST','areas',areaInput,undefined,'local-admin',{origin:'https://externo.example'})).status,403);
@@ -103,6 +108,20 @@ test('la vista local fija identidad en servidor y rechaza suplantación por cabe
   } finally {process.env.CAMPUS_TEST_IDENTITIES=original;}
 });
 
+test('API: catálogo y configuración persistentes con escritura restringida a administración',async()=>{
+  const config=await api('GET','settings',undefined,'support','local-requester');
+  assert.equal(config.status,200);assert.equal(config.body.data.sla.Alta.responseMinutes,30);
+  assert.equal((await api('PATCH','settings',{secondPeriodStart:7},'support','local-technician')).status,403);
+  assert.equal((await api('PATCH','settings',{secondPeriodStart:7},'support')).status,200);
+  assert.equal((await api('GET','settings',undefined,'support')).body.data.secondPeriodStart,7);
+  const service={name:'Diagnóstico de red',category:'Redes',durationMinutes:30,description:'Revisión de conectividad'};
+  assert.equal((await api('POST','services',service,undefined,'local-technician')).status,403);
+  const created=await api('POST','services',service);assert.equal(created.status,201);
+  assert.equal((await api('PATCH','services',{active:false},created.body.data.id)).status,200);
+  assert.equal((await api('GET','services',undefined,created.body.data.id,'local-requester')).status,404);
+  const snapshot=await api('GET','snapshot');assert.ok(snapshot.body.services.some(s=>s.id===created.body.data.id&&!s.active));
+});
+
 test('API: invitaciones restringidas a administración y consulta pública sin datos privados', async()=>{
   const registration=await import('../app/api/registration/route.js');
   assert.equal((await api('POST','invitations',{},undefined,'local-requester')).status,403);
@@ -120,4 +139,35 @@ test('API: invitaciones restringidas a administración y consulta pública sin d
   assert.equal((await api('PATCH','invitations',{action:'cancel'},id,'local-requester')).status,403);
   assert.equal((await api('PATCH','invitations',{action:'cancel'},id)).status,200);
   assert.equal((await inspect({action:'inspect',token})).status,410);
+});
+
+test('API: catálogos vinculados y confirmación del responsable persisten sin ampliar sus permisos', async()=>{
+  const area=(await api('POST','areas',{name:'Departamento coordinación API',building:'Laboratorios'})).body.data;
+  const responsible=(await api('POST','users',{name:'Responsable CI API',email:'responsable-ci@example.com',role:'requester',active:true,scope:'areas',areaIds:[area.id],permissions:[]})).body.data;
+  const locationInput={name:'Mesa de revisión',areaId:area.id,building:'Laboratorios',floor:'1'};
+  assert.equal((await api('POST','locations',locationInput,undefined,'local-technician')).status,403);
+  const location=(await api('POST','locations',locationInput)).body.data;
+  const equipment=(await api('POST','equipment',{name:'CI para coordinación',inventory:'API-COORD-001',type:'Computadora',areaId:area.id,locationId:location.id,responsibleId:responsible.id})).body.data;
+  const ticket=(await api('POST','tickets',{title:'Revisión CI coordinada',description:'Atención de la fuente',areaId:area.id,equipmentId:equipment.id},undefined,'local-requester')).body.data;
+  const planned=new Date(Date.now()+2*3600000).toISOString(), proposed=new Date(Date.now()+4*3600000).toISOString();
+  assert.equal((await api('PATCH','tickets',{action:'assign',category:'Hardware',priority:'Media',assigneeId:'auto',scheduledAt:planned,estimatedMinutes:60},ticket.id)).status,200);
+  assert.equal((await api('PATCH','tickets',{action:'propose-time',scheduledAt:proposed,message:'¿Puedes recibirnos para revisar el CI?'},ticket.id)).status,403);
+  const proposal=await api('PATCH','tickets',{action:'propose-time',scheduledAt:proposed,message:'¿Puedes recibirnos para revisar el CI?'},ticket.id,'local-technician');
+  assert.equal(proposal.status,200);
+  const response={action:'respond-time',proposalId:proposal.body.data.coordination.proposalId,accepted:true,message:'Confirmado.'};
+  assert.equal((await api('PATCH','tickets',response,ticket.id,'local-requester')).status,403);
+  assert.equal((await api('PATCH','tickets',response,ticket.id,responsible.id)).status,200);
+  assert.equal((await api('GET','tickets',undefined,ticket.id,responsible.id)).body.data.scheduledAt,proposed);
+  assert.equal((await api('PATCH','tickets',{action:'grade',evaluationId:'fake',rating:5,comment:'No autorizado'},ticket.id,responsible.id)).status,403);
+  const snapshot=(await api('GET','snapshot',undefined,undefined,responsible.id)).body;
+  assert.deepEqual(snapshot.me.permissions,[]);assert.equal(snapshot.tickets.length,1);assert.equal(snapshot.equipment.length,0);
+  assert.ok(snapshot.notifications.some(item=>item.title==='Hora de atención propuesta'));
+  assert.equal((await api('GET','locations',undefined,location.id,responsible.id)).status,404);
+  assert.equal((await api('GET','locations',undefined,location.id,'local-technician')).status,200);
+  assert.ok((await api('GET','responsibles')).body.data.some(person=>person.id===responsible.id&&person.equipmentIds.includes(equipment.id)));
+  assert.ok((await api('GET','technicians',undefined,undefined,'local-technician')).body.data.some(person=>person.id==='local-technician'&&!('email' in person)));
+  const persisted=JSON.parse(await readFile(path.join(temporary,'campus-v2.json'),'utf8'));
+  assert.ok(persisted.locations.some(item=>item.id===location.id));
+  const record=persisted.tickets.find(item=>item.id===ticket.id);
+  assert.equal(record.coordination.status,'Confirmada');assert.equal(record.contactLog.length,2);assert.equal(record.assignmentHistory[0].automatic,true);
 });

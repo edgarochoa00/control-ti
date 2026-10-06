@@ -12,7 +12,7 @@ export function Button({ children, icon: Icon, variant = 'primary', className = 
 }
 export function IconButton({ label, children, ...props }) { return <RadixIconButton title={label} size="3" variant="ghost" color="gray" aria-label={label} {...props}>{children}</RadixIconButton>; }
 export function Badge({ value }) {
-  const color = ['Cerrado','En uso','Disponible','Activo'].includes(value) ? 'green' : ['Urgente','Alta','Crítica','Reabierto','Fuera de servicio'].includes(value) ? 'red' : ['En espera','Pendiente de validación','En reparación'].includes(value) ? 'amber' : ['Asignado','En atención'].includes(value) ? 'blue' : 'gray';
+  const color = ['Cerrado','En uso','Disponible','Activo'].includes(value) ? 'green' : ['Urgente','Alta','Crítica','Reabierto','Fuera de servicio'].includes(value) ? 'red' : ['En espera','Pendiente de validación','Pendiente de evaluación','Pendiente de calificación','En reparación'].includes(value) ? 'amber' : ['Asignado','En atención'].includes(value) ? 'blue' : 'gray';
   return <RadixBadge color={color} variant="soft" radius="full" size="2" className="status-badge"><span />{value}</RadixBadge>;
 }
 export function Modal({ title, subtitle, children, onClose, wide = false, className = '', busy = false }) {
