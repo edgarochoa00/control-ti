@@ -44,13 +44,30 @@ test('rediseño: navegación, alta guiada, búsqueda y reporte sin datos de empr
     await user.click(modal.getByRole('button',{name:'Continuar'}));
     assert.ok(modal.getByRole('heading',{name:'Ubícalo'}));
     const area=modal.getByLabelText(/^Área/);await user.selectOptions(area,area.options[1].value);await user.type(modal.getByLabelText(/Ubicación exacta/),'Aula UI');await user.selectOptions(modal.getByLabelText(/^Responsable del CI/),'local-requester');await user.click(modal.getByRole('button',{name:'Continuar'}));
-    await user.type(modal.getByLabelText('Memoria RAM'),'16 GB');await user.click(modal.getByRole('button',{name:'Guardar'}));await waitFor(()=>assert.equal(Boolean(screen.queryByRole('dialog')),false));
+    await user.type(modal.getByLabelText('Memoria RAM'),'16 GB');
+    await user.type(modal.getByLabelText('Software instalado'),'Office 2024\nAutoCAD 2026');
+    await user.type(modal.getByLabelText('Configuración para trabajar con el software'),'Plantillas de diseño del laboratorio');
+    await user.click(modal.getByRole('button',{name:'Guardar'}));await waitFor(()=>assert.equal(Boolean(screen.queryByRole('dialog')),false));
     await screen.findByRole('heading',{name:'Computadora UI de prueba'});
   });
   await t.test('fichas y pestañas muestran la información guardada',async()=>{
     const search=screen.getByRole('textbox',{name:'Buscar equipos o solicitudes'});await user.type(search,'UI-001');assert.equal(document.activeElement,search);
     const results=within(document.getElementById('search-matches'));await user.click(results.getByRole('button',{name:/Computadora UI.*UI-001/}));
-    const modal=within(screen.getByRole('dialog'));await user.click(modal.getByRole('tab',{name:/Características/}));assert.ok(modal.getByText('16 GB'));await user.click(modal.getByRole('button',{name:'Cerrar ventana'}));
+    const modal=within(screen.getByRole('dialog'));await user.click(modal.getByRole('tab',{name:/Características/}));assert.ok(modal.getByText('16 GB'));
+    assert.equal(modal.getByText(/Office 2024/).textContent,'Office 2024\nAutoCAD 2026');
+    assert.ok(modal.getByText('Plantillas de diseño del laboratorio'));
+    await user.click(modal.getByRole('button',{name:'Editar ficha'}));
+    const edit=within(screen.getByRole('dialog'));
+    await user.click(edit.getByRole('button',{name:'Continuar'}));await user.click(edit.getByRole('button',{name:'Continuar'}));
+    assert.equal(edit.getByLabelText('Software instalado').value,'Office 2024\nAutoCAD 2026');
+    assert.equal(edit.getByLabelText('Configuración para trabajar con el software').value,'Plantillas de diseño del laboratorio');
+    await user.type(edit.getByLabelText('Software instalado'),'\nVisual Studio Code');
+    await user.click(edit.getByRole('button',{name:'Guardar'}));await waitFor(()=>assert.equal(Boolean(screen.queryByRole('dialog')),false));
+    await user.type(screen.getByRole('textbox',{name:'Buscar equipos o solicitudes'}),'UI-001');
+    await user.click(within(document.getElementById('search-matches')).getByRole('button',{name:/Computadora UI.*UI-001/}));
+    const updated=within(screen.getByRole('dialog'));await user.click(updated.getByRole('tab',{name:/Características/}));
+    assert.equal(updated.getByText(/Office 2024/).textContent,'Office 2024\nAutoCAD 2026\nVisual Studio Code');
+    await user.click(updated.getByRole('button',{name:'Cerrar ventana'}));
   });
   await t.test('reporta una falla con ubicación y descripción en pasos separados',async()=>{
     await user.click(screen.getByRole('link',{name:'Solicitudes'}));await user.click(screen.getByRole('button',{name:'Reportar falla'}));const modal=within(screen.getByRole('dialog'));

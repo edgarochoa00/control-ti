@@ -221,10 +221,18 @@ html,body{background:var(--bg);color:var(--text)}
 .app-dialog .dialog-heading h2 { font-size:22px; line-height:1.3; }
 .app-dialog .dialog-description { font-size:13px; line-height:1.6; }
 .dialog-body { min-height:0; overflow:auto; overscroll-behavior:contain; }
-.dialog-body:has(>form) { display:flex; flex-direction:column; overflow:hidden; }
-.dialog-body>form { display:flex; flex-direction:column; min-height:0; }
+.wizard-dialog .dialog-body:has(>form),.dialog-body:has(>form>.wizard-layout),.dialog-body:has(>form>.single-form) { display:flex; flex-direction:column; overflow:hidden; }
+.wizard-dialog .dialog-body>form,.dialog-body:has(>form>.wizard-layout)>form,.dialog-body:has(>form>.single-form)>form { display:flex; flex-direction:column; min-height:0; }
 .dialog-body>form>.wizard-layout,.dialog-body>form>.single-form {
   min-height:0; overflow:auto; overscroll-behavior:contain;
+}
+.ticket-dialog .dialog-body {
+  display:block !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain;
+}
+.ticket-dialog .ticket-action-form {
+  scroll-margin-top:16px;
 }
 .app-dialog .form-footer { position:static; flex:none; padding:16px 26px; }
 .wizard-dialog .wizard-layout { display:block; }
@@ -423,3 +431,5 @@ html,body{background:var(--bg);color:var(--text)}
   .incident-report-pagination { padding-inline:18px; }
 }
 @media (max-width: 650px) { .support-ticket-filters > label { flex: 1; min-width: 120px; } .worksheet-checks > div { flex-wrap: wrap; } }
+
+.software-details dd { white-space:pre-wrap; }

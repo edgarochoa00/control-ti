@@ -18,7 +18,7 @@ El inventario, las áreas y las solicitudes empiezan vacíos. Hay tres perfiles 
 - Header con navegación horizontal, búsqueda de equipos por nombre, identificador o ubicación, y solicitudes por título o folio. Los resultados abren la ficha dentro de la aplicación.
 - Dashboard operativo, inventario en tarjetas o tabla, solicitudes y seguimiento, áreas, personas y permisos, notificaciones.
 - Roles y permisos asignados por administración a cada cuenta, con alcance por área. «Tareas asignadas» aparece para personal con permiso de atención, no en la navegación del administrador.
-- Captura guiada de equipos y características por tipo; formularios de reporte, asignación, programación, atención, espera, resolución, devolución y evaluación.
+- Captura guiada de equipos y características por tipo, con software instalado, versiones y configuración de trabajo para computadoras, laptops y servidores; formularios de reporte, asignación, programación, atención, espera, resolución, devolución y evaluación.
 - Inventario con búsqueda por ubicación y responsable, filtro conjunto de redes e infraestructura y próximas revisiones visibles en fichas y lista. Las revisiones se clasifican según la fecha local; los equipos dados de baja muestran «No aplica».
 - Inicio del personal técnico centrado en sus trabajos asignados pendientes y contador de validaciones propias.
 - «Catálogos» reúne ubicaciones reutilizables por área, responsables vinculados a cuentas y directorio técnico. Las ubicaciones se editan o archivan sin borrar los vínculos anteriores. La ficha del CI reúne cambios de inventario e intervenciones de incidencias accesibles.

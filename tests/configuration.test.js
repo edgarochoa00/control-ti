@@ -21,6 +21,28 @@ function setup() {
   return {db,act,a,b,location,equipment,person};
 }
 
+test('software del CI conserva versiones, configuración e historial al editar y valida su contenido', () => {
+  const {db,act,equipment} = setup();
+  // Older records have no software fields and must remain editable.
+  delete equipment.software; delete equipment.softwareNotes;
+  assert.equal(act('local-admin','equipment',equipment.id,{notes:'Ficha anterior'}).software,'');
+  const software = 'Microsoft Office 2024\nAutoCAD 2026', softwareNotes = 'Plantillas del laboratorio\nComplemento de diseño instalado';
+  act('local-admin','equipment',equipment.id,{software,softwareNotes});
+  const saved = act('local-admin','equipment',equipment.id,{specs:{ram:'32 GB'}});
+  assert.equal(saved.software,software); assert.equal(saved.softwareNotes,softwareNotes);
+  const snapshot = visibleDatabase(db,'local-technician','local');
+  assert.equal(snapshot.equipment.find(item=>item.id===equipment.id).software,software);
+  assert.ok(equipmentLog(snapshot,equipment.id).some(event=>event.detail.includes('AutoCAD 2026')&&event.detail.includes('Plantillas del laboratorio')));
+  for (const key of ['software','softwareNotes']) {
+    assert.throws(()=>act('local-admin','equipment',equipment.id,{[key]:['Programa']}),/texto válido/);
+    assert.throws(()=>act('local-admin','equipment',equipment.id,{[key]:'a'.repeat(4001)}),/máximo 4000/);
+  }
+  assert.throws(()=>act('local-technician','equipment',equipment.id,{software:'Cambio sin permiso'}),error=>error.status===403);
+  assert.equal(act('local-admin','equipment',equipment.id,{type:'Otro'}).software,software);
+  const cleared = act('local-admin','equipment',equipment.id,{software:'',softwareNotes:''});
+  assert.equal(cleared.software,''); assert.equal(cleared.softwareNotes,'');
+});
+
 test('catálogo de ubicaciones valida permisos, área, duplicados y persiste vínculo de CI', () => {
   const {db,act,a,b,location,equipment} = setup();
   assert.equal(equipment.location, 'Laboratorio 1'); assert.equal(equipment.building,'A'); assert.equal(equipment.responsible,'Solicitante de prueba');
