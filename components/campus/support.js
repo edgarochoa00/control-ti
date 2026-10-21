@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Checkbox, Tabs } from '@radix-ui/themes';
 import { Plus, Pencil, Check, Clock3, Settings2, CalendarDays, ChevronDown } from 'lucide-react';
-import { priorities, isPending } from '../../lib/campus/catalog.js';
+import { priorities, isPending, has } from '../../lib/campus/catalog.js';
 import { incidentCategories, supportSettings, slaStatus } from '../../lib/campus/support.js';
 import { Button, Field, Modal, ErrorMessage, SearchBox, normalized, fmt } from './ui.js';
 
@@ -25,7 +25,9 @@ export function SlaSummary({ ticket, now }) {
 export function DeadlineAlerts({ db, openTicket }) {
   const [now, setNow] = useState(() => new Date().toISOString());
   useEffect(() => { const timer = setInterval(() => setNow(new Date().toISOString()), 30000); return () => clearInterval(timer); }, []);
-  const overdue = db.tickets.filter(t => isPending(t) && [slaStatus(t, now).response, slaStatus(t, now).resolution].some(m => m?.breached && !m.completed));
+  // Supervisors see their area; a technician only the work assigned to them.
+  const supervises = has(db.me, 'tickets.manage') || has(db.me, 'tickets.grade');
+  const overdue = db.tickets.filter(t => isPending(t) && (supervises || t.assigneeId === db.me.id) && [slaStatus(t, now).response, slaStatus(t, now).resolution].some(m => m?.breached && !m.completed));
   if (!overdue.length) return null;
   return <section className="surface deadline-alerts" aria-label="Incidencias con plazo vencido"><strong><Clock3 size={18} />{overdue.length} {overdue.length === 1 ? 'incidencia necesita' : 'incidencias necesitan'} atención por plazo vencido</strong><div>{overdue.slice(0, 3).map(t => <Button key={t.id} variant="secondary" onClick={() => openTicket(t)}>{t.code} · {t.title}</Button>)}</div></section>;
 }

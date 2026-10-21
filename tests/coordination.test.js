@@ -1,125 +1,140 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults } from '../lib/campus/catalog.js';
-import { applyCoordination, canCoordinateAsResponsible, isCoordinationCurrent, invalidateCoordination, responsibleForTicket } from '../lib/campus/coordination.js';
+import { applyCoordination, canJoinConversation, isCoordinationCurrent, isVisitConfirmed, invalidateCoordination, responsibleForTicket, visitCounterpart, MAX_CONVERSATION } from '../lib/campus/coordination.js';
 import { assignmentCandidates, assignmentIssue, assignmentLoad, assignmentRotation, lastAssignmentAt, recordAssignmentRotation } from '../lib/campus/support.js';
 
 const now = '2026-10-06T15:00:00Z', proposedAt = '2026-10-06T16:00:00Z';
 const person = (id, role, extra = {}) => ({ id, name: id, role, active: true, scope: 'all', areaIds: [], permissions: [...defaults[role]], ...extra });
 function setup() {
   const users = [person('tech-a', 'technician'), person('tech-b', 'technician'), person('responsible', 'requester', { permissions: [] }), person('reporter', 'requester'), person('manager', 'manager'), person('chief', 'chief')];
-  const ticket = { id: 'ticket', areaId: 'area-a', equipmentId: 'ci-a', requesterId: 'reporter', assigneeId: 'tech-a', assigneeName: 'tech-a', category: 'Hardware', status: 'Asignado', scheduledAt: now, estimatedMinutes: 60, evaluations: [], createdAt: now };
+  const ticket = { id: 'ticket', areaId: 'area-a', equipmentId: 'ci-a', requesterId: 'reporter', requesterName: 'reporter', assigneeId: 'tech-a', assigneeName: 'tech-a', category: 'Hardware', status: 'Asignado', scheduledAt: now, estimatedMinutes: 60, evaluations: [], createdAt: now };
   const db = { users, equipment: [{ id: 'ci-a', areaId: 'area-a', responsibleId: 'responsible', responsible: 'Nombre histórico' }], tickets: [ticket], events: [] };
   const act = (id, command, input, at = now) => applyCoordination(db, users.find(user => user.id === id), ticket, command, input, at);
-  const propose = (input = {}) => act('tech-a', 'propose-time', { scheduledAt: proposedAt, message: '¿Puedes recibirnos para revisar la fuente?', ...input });
+  const propose = (input = {}) => act('tech-a', 'propose-time', { scheduledAt: proposedAt, message: '¿Puedo pasar a revisar la fuente?', ...input });
   return { db, ticket, act, propose };
 }
 
-test('técnico y responsable del CI coordinan una hora sin necesitar permiso para reportar ni asignar una nota', () => {
+test('técnico y quien reportó acuerdan la visita y conversan; el responsable del equipo participa sin confirmar', () => {
   const { db, ticket, act, propose } = setup();
-  const responsible = db.users.find(user => user.id === 'responsible');
-  assert.deepEqual(responsible.permissions, []);
-  assert.equal(canCoordinateAsResponsible(db, responsible, ticket), true);
-  assert.equal(canCoordinateAsResponsible(db, db.users.find(user => user.id === 'reporter'), ticket), false);
-  act('tech-a', 'contact', { message: 'Buenos días, voy a revisar el equipo.' });
+  const user = id => db.users.find(person => person.id === id);
+  assert.equal(visitCounterpart(db, ticket).id, 'reporter');
+  for (const id of ['tech-a', 'reporter', 'responsible']) assert.equal(canJoinConversation(db, user(id), ticket), true);
+  for (const id of ['tech-b', 'manager', 'chief']) assert.equal(canJoinConversation(db, user(id), ticket), false);
+  assert.deepEqual(act('tech-a', 'contact', { message: 'Buenos días, ¿a qué hora estás?' }).recipients, ['reporter', 'responsible']);
+  assert.deepEqual(act('reporter', 'contact', { message: 'Después de las diez.' }).recipients, ['tech-a', 'responsible']);
+  act('responsible', 'contact', { message: 'Dejo abierta la oficina.' });
   const result = propose();
-  assert.equal(result.label, 'Hora de atención propuesta');
+  assert.equal(result.label, 'Visita propuesta');
+  assert.deepEqual(result.recipients, ['reporter']);
   assert.equal(ticket.scheduledAt, now);
   assert.equal(ticket.coordination.status, 'Propuesta');
+  assert.equal(ticket.coordination.counterpartId, 'reporter');
   assert.equal(isCoordinationCurrent(db, ticket), true);
   const proposalId = ticket.coordination.proposalId;
-  act('responsible', 'respond-time', { proposalId, accepted: true, message: 'Te espero en el laboratorio.' });
+  assert.throws(() => act('responsible', 'respond-time', { proposalId, accepted: true }), error => error.status === 403);
+  const answer = act('reporter', 'respond-time', { proposalId, accepted: true, message: 'Te espero en el laboratorio.' });
+  assert.equal(answer.label, 'Visita confirmada'); assert.deepEqual(answer.recipients, ['tech-a']);
   assert.equal(ticket.coordination.status, 'Confirmada');
   assert.equal(ticket.scheduledAt, '2026-10-06T16:00:00.000Z');
-  assert.equal(isCoordinationCurrent(db, ticket), true);
-  assert.equal(ticket.contactLog.length, 3);
-  assert.equal(ticket.contactLog[2].actorId, 'responsible');
-  assert.equal(ticket.contactLog[0].responsibleId, 'responsible');
+  assert.equal(isVisitConfirmed(db, ticket), true);
+  assert.deepEqual(ticket.contactLog.map(entry => entry.kind), ['contact', 'contact', 'contact', 'propose-time', 'respond-time']);
   assert.deepEqual(ticket.evaluations, []);
-  act('responsible', 'contact', { message: 'La mesa está disponible.' });
-  assert.equal(ticket.contactLog[3].actorId, 'responsible');
 });
 
-test('reportante, jefe, encargado y técnicos ajenos no pueden hacerse pasar por el responsable o técnico asignado', () => {
+test('jefe, encargado y técnicos ajenos no escriben; solo quien reportó confirma y solo el técnico propone', () => {
   const { ticket, act, propose } = setup();
-  for (const id of ['reporter', 'manager', 'chief', 'tech-b']) assert.throws(() => act(id, 'contact', { message: 'Hola' }), error => error.status === 403);
-  assert.throws(() => act('responsible', 'propose-time', { scheduledAt: proposedAt, message: 'A las nueve' }), error => error.status === 403);
+  for (const id of ['manager', 'chief', 'tech-b']) assert.throws(() => act(id, 'contact', { message: 'Hola' }), error => error.status === 403);
+  for (const id of ['responsible', 'reporter']) assert.throws(() => act(id, 'propose-time', { scheduledAt: proposedAt, message: 'A las nueve' }), error => error.status === 403);
   propose();
-  for (const id of ['reporter', 'manager', 'chief', 'tech-a', 'tech-b']) assert.throws(() => act(id, 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: true }), error => error.status === 403);
+  for (const id of ['responsible', 'manager', 'chief', 'tech-a', 'tech-b']) assert.throws(() => act(id, 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: true }), error => error.status === 403);
   assert.equal(ticket.contactLog.length, 1);
 });
 
-test('responsable sin acceso al área o cuenta activa no recibe capacidad de coordinar', () => {
-  const { db, ticket, act } = setup();
+test('si la cuenta de quien reportó ya no está activa, el responsable del equipo recibe la visita', () => {
+  const { db, ticket, act, propose } = setup();
+  db.users.find(user => user.id === 'reporter').active = false;
+  assert.equal(visitCounterpart(db, ticket).id, 'responsible');
+  propose();
+  assert.equal(ticket.coordination.counterpartId, 'responsible');
+  act('responsible', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: true });
+  assert.equal(isVisitConfirmed(db, ticket), true);
   const responsible = db.users.find(user => user.id === 'responsible');
   responsible.scope = 'areas'; responsible.areaIds = ['area-b'];
   assert.equal(responsibleForTicket(db, ticket), null);
-  assert.equal(canCoordinateAsResponsible(db, responsible, ticket), false);
-  assert.throws(() => act('responsible', 'contact', { message: 'Hola' }), error => error.status === 409);
-  responsible.scope = 'all'; responsible.active = false;
-  assert.equal(canCoordinateAsResponsible(db, responsible, ticket), false);
-  assert.throws(() => act('tech-a', 'propose-time', { scheduledAt: proposedAt, message: 'Hola' }), error => error.status === 409);
+  assert.equal(visitCounterpart(db, ticket), null);
+  assert.equal(isCoordinationCurrent(db, ticket), false);
+  assert.throws(() => propose({ scheduledAt: '2026-10-06T17:00:00Z' }), error => error.status === 409);
 });
 
-test('CI con responsable de texto antiguo exige vincular cuenta y no suplanta al reportante', () => {
-  const { db, ticket, act } = setup();
-  delete db.equipment[0].responsibleId;
-  assert.equal(db.equipment[0].responsible, 'Nombre histórico');
-  assert.equal(responsibleForTicket(db, ticket), null);
-  assert.throws(() => act('tech-a', 'contact', { message: 'Hola' }), /Vincula una cuenta/);
+test('sin equipo vinculado la conversación y la visita funcionan entre técnico y quien reportó', () => {
+  const { db, ticket, act, propose } = setup();
   ticket.equipmentId = '';
-  assert.throws(() => act('reporter', 'contact', { message: 'Yo confirmo' }), error => error.status === 409);
+  assert.equal(responsibleForTicket(db, ticket), null);
+  assert.equal(canJoinConversation(db, db.users.find(user => user.id === 'responsible'), ticket), false);
+  assert.deepEqual(act('reporter', 'contact', { message: 'Es la impresora del pasillo' }).recipients, ['tech-a']);
+  propose();
+  act('reporter', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: true });
+  assert.equal(isVisitConfirmed(db, ticket), true);
 });
 
 test('confirmar comprueba nuevamente conflictos creados desde que se propuso la hora', () => {
   const { db, ticket, act, propose } = setup();
   propose();
   db.tickets.push({ id: 'new-work', areaId: 'area-a', assigneeId: 'tech-a', status: 'Asignado', scheduledAt: proposedAt, estimatedMinutes: 30 });
-  assert.throws(() => act('responsible', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: true }), error => error.status === 409 && /ya tiene un trabajo/.test(error.message));
+  assert.throws(() => act('reporter', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: true }), error => error.status === 409 && /ya tiene un trabajo/.test(error.message));
   assert.equal(ticket.scheduledAt, now);
   assert.equal(ticket.coordination.status, 'Propuesta');
   assert.equal(ticket.contactLog.length, 1);
-  act('responsible', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: false, message: 'Prefiero después de las diez.' });
+  const declined = act('reporter', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: false, message: 'Prefiero después de las diez.' });
+  assert.equal(declined.label, 'Piden otro horario para la visita');
   assert.equal(ticket.coordination.status, 'Rechazada');
   assert.equal(ticket.scheduledAt, now);
 });
 
-test('propuestas anteriores, cambios de responsable, reasignación y programación obsoleta no se confirman', () => {
+test('propuestas anteriores, reasignación y programación obsoleta no se confirman', () => {
   const { db, ticket, act, propose } = setup();
   propose(); const previousId = ticket.coordination.proposalId;
   propose({ scheduledAt: '2026-10-06T17:00:00Z' });
-  assert.throws(() => act('responsible', 'respond-time', { proposalId: previousId, accepted: true }), error => error.status === 409);
+  assert.throws(() => act('reporter', 'respond-time', { proposalId: previousId, accepted: true }), error => error.status === 409);
   const proposalId = ticket.coordination.proposalId;
   ticket.assigneeId = 'tech-b';
   assert.equal(isCoordinationCurrent(db, ticket), false);
-  assert.throws(() => act('responsible', 'respond-time', { proposalId, accepted: true }), error => error.status === 409);
+  assert.throws(() => act('reporter', 'respond-time', { proposalId, accepted: true }), error => error.status === 409);
   assert.throws(() => act('tech-a', 'contact', { message: 'Soy el anterior técnico' }), error => error.status === 403);
   ticket.assigneeId = 'tech-a'; ticket.scheduledAt = '2026-10-06T18:00:00Z';
   assert.equal(isCoordinationCurrent(db, ticket), false);
-  assert.throws(() => act('responsible', 'respond-time', { proposalId, accepted: true }), error => error.status === 409);
-  ticket.scheduledAt = now; db.equipment[0].responsibleId = 'reporter';
-  assert.equal(isCoordinationCurrent(db, ticket), false);
-  assert.throws(() => act('responsible', 'respond-time', { proposalId, accepted: true }), error => error.status === 403);
   assert.throws(() => act('reporter', 'respond-time', { proposalId, accepted: true }), error => error.status === 409);
-  invalidateCoordination(ticket, now, 'Cambió el responsable del CI.');
+  ticket.scheduledAt = now;
+  invalidateCoordination(ticket, now, 'Cambió la asignación.');
   assert.equal(ticket.coordination.status, 'Invalidada');
+  assert.equal(isCoordinationCurrent(db, ticket), false);
   assert.equal(ticket.contactLog.length, 2);
 });
 
-test('fecha, mensaje, confirmación, campos ajenos y estados cerrados se validan sin cambios parciales', () => {
+test('fecha, mensaje, confirmación, campos ajenos, límite y estados cerrados se validan sin cambios parciales', () => {
   const { ticket, act, propose } = setup();
   assert.throws(() => propose({ scheduledAt: '2026-10-05T16:00:00Z' }), /pasado/);
   assert.throws(() => propose({ scheduledAt: '2026-10-06T16:00' }), /fecha y hora/);
-  assert.throws(() => propose({ message: ' '.repeat(4) }), /mensaje/);
+  assert.throws(() => act('tech-a', 'contact', { message: '   ' }), /mensaje/);
+  assert.throws(() => act('tech-a', 'contact', { message: 'x'.repeat(1001) }), /1000 caracteres/);
   assert.throws(() => act('tech-a', 'contact', { message: 'Hola', rating: 5 }), /campos no permitidos/);
-  propose();
-  assert.throws(() => act('responsible', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: 'true' }), /Indica si puedes/);
-  assert.throws(() => act('responsible', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: false, message: '' }), /mensaje/);
+  propose({ message: '' });
+  assert.equal(ticket.coordination.proposalMessage, '');
+  assert.throws(() => act('reporter', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: 'true' }), /Indica si/);
+  assert.throws(() => act('reporter', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: false, message: '' }), /mensaje/);
   ticket.status = 'En atención';
-  assert.throws(() => act('responsible', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: true }), error => error.status === 409);
+  assert.throws(() => act('reporter', 'respond-time', { proposalId: ticket.coordination.proposalId, accepted: true }), error => error.status === 409);
   act('tech-a', 'contact', { message: 'La atención está en curso.' });
+  ticket.status = 'Pendiente de validación';
+  act('reporter', 'contact', { message: '¿Ya puedo usar el equipo?' });
+  ticket.status = 'Reportado';
+  assert.throws(() => act('reporter', 'contact', { message: 'Hola' }), error => error.status === 409);
   ticket.status = 'Cerrado';
-  assert.throws(() => act('responsible', 'contact', { message: 'Hola' }), error => error.status === 409);
+  assert.throws(() => act('reporter', 'contact', { message: 'Hola' }), error => error.status === 409);
+  ticket.status = 'Asignado';
+  ticket.contactLog = Array.from({ length: MAX_CONVERSATION }, (_, i) => ({ id: `m${i}`, kind: 'contact', message: 'x' }));
+  assert.throws(() => act('reporter', 'contact', { message: 'Uno más' }), error => error.status === 409);
 });
 
 test('rotación prioriza última asignación antigua, conserva elegibilidad y desempata por carga e identidad', () => {
@@ -183,8 +198,8 @@ test('agregados de rotación mantienen orden y carga de otras áreas sin revelar
   assert.equal(db.tickets.length, 1);
 });
 
-test('interfaz permite propuesta del técnico, respuesta del responsable y lectura del seguimiento', { timeout: 30000 }, async () => {
-  const [{ JSDOM }, { build }, fs, path, os, { pathToFileURL }, { default: React }] = await Promise.all([import('jsdom'), import('esbuild'), import('node:fs/promises'), import('node:path'), import('node:os'), import('node:url'), import('react')]);
+test('interfaz: el técnico propone, quien reportó confirma con un clic y ambos conversan', { timeout: 30000 }, async () => {
+  const [{ JSDOM }, { build }, fs, path, { pathToFileURL }, { default: React }] = await Promise.all([import('jsdom'), import('esbuild'), import('node:fs/promises'), import('node:path'), import('node:url'), import('react')]);
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:3000', pretendToBeVisual: true });
   for (const key of ['window', 'document', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'Node', 'NodeFilter', 'MutationObserver', 'CustomEvent', 'Event', 'MouseEvent', 'KeyboardEvent', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'location', 'history']) globalThis[key] = dom.window[key];
   Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
@@ -197,21 +212,21 @@ test('interfaz permite propuesta del técnico, respuesta del responsable y lectu
   const { render, screen, within, cleanup, fireEvent, waitFor } = await import('@testing-library/react');
   const { default: userEvent } = await import('@testing-library/user-event');
   const { Theme } = await import('@radix-ui/themes');
-  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'campus-coordination-ui-'));
   const artifact = path.join(process.cwd(), 'tests', `.generated-coordination-${process.pid}.mjs`);
   try {
     const bundle = await build({ stdin: { contents: "export { TicketDetail } from './components/campus/ticket-detail.js';", resolveDir: process.cwd(), loader: 'jsx' }, bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', loader: { '.js': 'jsx' }, external: ['react', 'react-dom', 'react/jsx-runtime', 'lucide-react', '@radix-ui/themes'] });
     await fs.writeFile(artifact, bundle.outputFiles[0].text);
     const { TicketDetail } = await import(pathToFileURL(artifact).href);
     const { db, ticket } = setup();
-    Object.assign(db, { equipmentOptions: db.equipment.map(equipment => ({ ...equipment, name: 'Computadora de laboratorio' })), services: [], settings: [], areas: [{ id: 'area-a', name: 'Laboratorio' }] });
-    Object.assign(ticket, { title: 'Equipo sin encendido', description: 'No responde', code: 'SOL-2026-S2-0001', requesterName: 'Reportante', priority: 'Alta', location: 'Mesa 1' });
+    Object.assign(db, { equipmentOptions: db.equipment.map(equipment => ({ ...equipment, name: 'Computadora de laboratorio' })), services: [], settings: [], notifications: [], areas: [{ id: 'area-a', name: 'Laboratorio' }] });
+    Object.assign(ticket, { title: 'Equipo sin encendido', description: 'No responde', code: 'SOL-2026-S2-0001', requesterName: 'reporter', priority: 'Alta', location: 'Mesa 1' });
     const user = userEvent.setup({ document: dom.window.document });
     function Workflow({ uid }) {
       const [, update] = React.useState(0);
       db.me = db.users.find(person => person.id === uid);
       const save = async (resource, input) => {
-        applyCoordination(db, db.me, ticket, input.action, input, now);
+        const { action, ...rest } = input;
+        applyCoordination(db, db.me, ticket, action, { action, ...rest }, now);
         update(value => value + 1);
         return ticket;
       };
@@ -219,26 +234,36 @@ test('interfaz permite propuesta del técnico, respuesta del responsable y lectu
     }
     const view = render(React.createElement(Theme, null, React.createElement(Workflow, { uid: 'tech-a' })));
     let modal = within(screen.getByRole('dialog'));
-    await user.click(modal.getByRole('button', { name: 'Proponer hora de atención' }));
-    const inputTime = new Date(new Date(proposedAt).getTime() - new Date(proposedAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    fireEvent.change(modal.getByLabelText(/^Hora propuesta de atención/), { target: { value: inputTime } });
-    await user.type(modal.getByLabelText(/^Mensaje para el responsable del CI/), '¿Está disponible la mesa?');
+    assert.ok(modal.getByText('Visita por acordar'));
+    await user.click(modal.getByRole('button', { name: 'Proponer horario de visita' }));
+    // The screen compares with the real clock, so the visit is two days ahead.
+    const visitAt = new Date(Math.ceil((Date.now() + 2 * 86400000) / 60000) * 60000);
+    const inputTime = new Date(visitAt.getTime() - visitAt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    fireEvent.change(modal.getByLabelText(/^Fecha y hora de la visita/), { target: { value: inputTime } });
+    await user.type(modal.getByLabelText(/^Mensaje para reporter/), '¿Está disponible la mesa?');
     await user.click(modal.getByRole('button', { name: 'Confirmar' }));
     await waitFor(() => assert.equal(ticket.coordination?.status, 'Propuesta'));
-    view.rerender(React.createElement(Theme, null, React.createElement(Workflow, { key: 'responsible', uid: 'responsible' })));
+    view.rerender(React.createElement(Theme, null, React.createElement(Workflow, { key: 'reporter', uid: 'reporter' })));
     modal = within(screen.getByRole('dialog'));
-    assert.equal(modal.queryByRole('button', { name: 'Iniciar trabajo' }), null);
-    assert.equal(modal.queryByRole('button', { name: 'Asignar calificación' }), null);
-    await user.click(modal.getByRole('button', { name: 'Confirmar o cambiar la hora' }));
-    await user.type(modal.getByLabelText('Mensaje al técnico (opcional)'), 'Confirmo, aquí te espero.');
-    await user.click(modal.getByRole('button', { name: 'Confirmar' }));
+    for (const name of ['Iniciar atención en sitio', 'Asignar calificación', 'Proponer otro horario']) assert.equal(modal.queryByRole('button', { name }), null);
+    assert.ok(modal.getByText(/Visita propuesta:/));
+    await user.click(modal.getByRole('button', { name: 'Confirmo, estaré ahí' }));
     await waitFor(() => assert.equal(ticket.coordination?.status, 'Confirmada'));
-    await user.click(modal.getByRole('tab', { name: 'Coordinar atención' }));
-    assert.ok(modal.getAllByText('¿Está disponible la mesa?', { selector: 'p' }).length);
-    assert.ok(modal.getByText('Confirmo, aquí te espero.', { selector: 'p' }));
-    assert.equal(ticket.contactLog.length, 2);
+    assert.ok(modal.getByText(/Visita confirmada:/));
+    await user.click(modal.getByRole('tab', { name: 'Conversación' }));
+    await user.type(modal.getByLabelText('Escribe un mensaje'), 'Aquí te espero.');
+    await user.click(modal.getByRole('button', { name: 'Enviar mensaje' }));
+    await waitFor(() => assert.equal(ticket.contactLog.at(-1).message, 'Aquí te espero.'));
+    assert.ok(modal.getByText('Aquí te espero.'));
+    assert.ok(modal.getByText(/propuso la visita para el/));
+    view.rerender(React.createElement(Theme, null, React.createElement(Workflow, { key: 'chief', uid: 'chief' })));
+    modal = within(screen.getByRole('dialog'));
+    await user.click(modal.getByRole('tab', { name: 'Conversación' }));
+    assert.ok(modal.getByText('Aquí te espero.'));
+    assert.equal(modal.queryByLabelText('Escribe un mensaje'), null);
+    assert.deepEqual(ticket.contactLog.map(entry => entry.kind), ['propose-time', 'respond-time', 'contact']);
   } finally {
     cleanup(); dom.window.close();
-    await fs.rm(artifact, { force: true }); await fs.rm(temporary, { recursive: true, force: true });
+    await fs.rm(artifact, { force: true });
   }
 });

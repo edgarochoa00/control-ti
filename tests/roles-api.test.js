@@ -22,7 +22,7 @@ async function setup() {
     const e=act('local-admin','equipment',null,{name:'Equipo',inventory:'API-A',type:'Laptop',areaId:a.id,location:'A',cost:9000});
     const t=act('local-requester','tickets',null,{title:'Falla',description:'Sin respuesta',areaId:a.id,equipmentId:e.id,location:'A'});
     act('local-admin','tickets',t.id,{action:'assign',assigneeId:'local-technician',category:'Hardware',priority:'Alta',scheduledAt:'2026-10-02T15:00:00Z',estimatedMinutes:30});
-    act('local-technician','tickets',t.id,{action:'start'});act('local-technician','tickets',t.id,{action:'resolve',diagnosis:'Fuente',resolution:'Se cambió'});
+    act('local-technician','tickets',t.id,{action:'start',presenceNote:'Confirmado por teléfono'});act('local-technician','tickets',t.id,{action:'resolve',diagnosis:'Fuente',resolution:'Se cambió'});
     act('local-requester','tickets',t.id,{action:'release',comment:'Confirmado'});const answered=act('local-requester','tickets',t.id,{action:'evaluate',survey:{punctuality:'yes',problemSolved:'yes',attitude:'respectful',exceededTime:'no',communication:'clear',care:'yes'},comment:'Trabajo revisado'});
     return {a,b,e,t,evaluationId:answered.evaluations[0].id};
   },true);
@@ -55,5 +55,5 @@ test('HTTP05 suspensión después de entrega bloquea lectura y acciones de la cu
   const {t}=await setup();assert.equal((await call('local-admin','PATCH','users','local-technician',{active:false})).status,200);
   assert.equal((await call('local-technician','GET','snapshot')).status,403);
   assert.equal((await call('local-technician','GET','tickets',t.id)).status,403);
-  assert.equal((await call('local-technician','PATCH','tickets',t.id,{action:'start'})).status,403);
+  assert.equal((await call('local-technician','PATCH','tickets',t.id,{action:'start',presenceNote:'Confirmado por teléfono'})).status,403);
 });

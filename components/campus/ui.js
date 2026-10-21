@@ -1,5 +1,5 @@
 'use client';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Button as RadixButton, IconButton as RadixIconButton, Badge as RadixBadge, Dialog, TextField, TextArea, SegmentedControl, Callout } from '@radix-ui/themes';
 import { X, AlertCircle, Search, Monitor, Laptop, Network, Printer, Server, ArrowRight, Check, Layers, Package } from 'lucide-react';
 
@@ -24,7 +24,12 @@ export function Field({ label, type = 'text', value, onChange, options, required
   const id = useId();
   return <div className={`form-field ${className}`}><label htmlFor={id}>{label}{required && <span className="required-mark"> *</span>}</label>{options ? <select id={id} value={value ?? ''} onChange={e => onChange(e.target.value)} required={required} {...props}>{options.map(o => <option key={typeof o === 'string' ? o : o.value} value={typeof o === 'string' ? o : o.value}>{typeof o === 'string' ? o : o.label}</option>)}</select> : type === 'textarea' ? <TextArea id={id} size="3" value={value ?? ''} onChange={e => onChange(e.target.value)} required={required} rows={4} {...props}/> : <TextField.Root id={id} size="3" type={type} value={value ?? ''} onChange={e => onChange(e.target.value)} required={required} {...props}/>}{hint && <small>{hint}</small>}</div>;
 }
-export function ErrorMessage({ error }) { return error ? <Callout.Root role="alert" color="red" className="message-box"><Callout.Icon><AlertCircle size={18}/></Callout.Icon><Callout.Text>{error}</Callout.Text></Callout.Root> : null; }
+// Errors scroll into view, so a rejected form inside a long dialog never fails silently.
+export function ErrorMessage({ error }) {
+  const ref = useRef(null);
+  useEffect(() => { if (error) ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [error]);
+  return error ? <Callout.Root ref={ref} role="alert" color="red" className="message-box"><Callout.Icon><AlertCircle size={18}/></Callout.Icon><Callout.Text>{error}</Callout.Text></Callout.Root> : null;
+}
 export function SearchBox({ value, onChange, placeholder = 'Buscar…', label = 'Buscar en los registros' }) { return <TextField.Root size="3" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label={label} className="search-input"><TextField.Slot><Search size={18}/></TextField.Slot></TextField.Root>; }
 export function ViewSwitch({ value, onChange, options, label }) { return <SegmentedControl.Root aria-label={label} value={value} onValueChange={v => {if(v)onChange(v);}}>{options.map(({value:key,label:text,icon:Icon})=><SegmentedControl.Item key={key} value={key}><span className="segment-label">{Icon&&<Icon size={15}/>}<span>{text}</span></span></SegmentedControl.Item>)}</SegmentedControl.Root>; }
 export function Empty({ icon:Icon=Package, title, text, children, compact=false }) { return <div className={`empty-state ${compact?'compact':''}`}><div className="empty-art" aria-hidden="true"><span/><span/><div><Icon size={30} strokeWidth={1.5}/></div></div><h3>{title}</h3><p>{text}</p>{children}</div>; }

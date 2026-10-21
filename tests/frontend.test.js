@@ -138,7 +138,12 @@ test('soporte: catálogo, configuración, asignación, hoja de trabajo, liberaci
   await user.click(modal.getByRole('button',{name:'Confirmar'}));
   await waitFor(()=>assert.equal(db.tickets[0].status,'Asignado'));assert.equal(db.tickets[0].category,'Hardware');
   mounted.rerender(React.createElement(Theme,null,React.createElement(Workflow,{key:'technician',uid:'local-technician'})));
-  modal=within(screen.getByRole('dialog'));await user.click(modal.getByRole('button',{name:'Iniciar trabajo'}));await user.click(modal.getByRole('button',{name:'Confirmar'}));
+  modal=within(screen.getByRole('dialog'));await user.click(modal.getByRole('button',{name:'Iniciar atención en sitio'}));
+  // Without a confirmed visit the technician records how the requester confirmed.
+  assert.ok(modal.getByText(/todavía no confirma la visita en el sistema/));
+  await user.click(modal.getByRole('button',{name:'Confirmar'}));assert.equal(db.tickets[0].status,'Asignado');
+  await user.type(modal.getByLabelText(/^¿Cómo confirmaste que Solicitante de prueba te recibiría\?/),'Me confirmó por teléfono');await user.click(modal.getByRole('button',{name:'Confirmar'}));
+  await waitFor(()=>assert.equal(db.tickets[0].status,'En atención'));assert.equal(db.tickets[0].contactLog.at(-1).kind,'start-note');
   await user.click(modal.getByRole('button',{name:'Completar hoja de trabajo'}));
   await user.type(modal.getByLabelText('Diagnóstico de la hoja'),'Fuente defectuosa');
   await user.click(modal.getByRole('button',{name:'Agregar comprobación'}));await user.type(modal.getByLabelText(/^Comprobación 1/),'Prueba de encendido');
@@ -374,8 +379,10 @@ test('responsable sin permiso de reportar tiene vista de sus CI y no acciones de
   const responsible=mutate('local-admin','users',null,{uid:'responsible-ui',name:'Responsable UI',email:'resp@example.com',role:'requester',scope:'areas',areaIds:[area.id],active:true,permissions:[]});
   const equipment=mutate('local-admin','equipment',null,{name:'Equipo a cargo UI',inventory:'RESP-UI',type:'Computadora',areaId:area.id,location:'Mesa 1',responsibleId:responsible.id});
   const ticket=mutate('local-requester','tickets',null,{title:'Atención del CI UI',description:'Necesita revisión',areaId:area.id,equipmentId:equipment.id});
-  mutate('local-admin','tickets',ticket.id,{action:'assign',category:'Hardware',priority:'Media',assigneeId:'local-technician',scheduledAt:'2026-10-07T16:00:00Z',estimatedMinutes:60});
-  mutate('local-technician','tickets',ticket.id,{action:'propose-time',scheduledAt:'2026-10-07T18:00:00Z',message:'¿Puedes recibirnos a esa hora?'});
+  // Visit times ahead of the real clock, which is what the screen compares against.
+  const later=hours=>new Date(Math.ceil((Date.now()+hours*3600000)/60000)*60000).toISOString();
+  mutate('local-admin','tickets',ticket.id,{action:'assign',category:'Hardware',priority:'Media',assigneeId:'local-technician',scheduledAt:later(48),estimatedMinutes:60});
+  mutate('local-technician','tickets',ticket.id,{action:'propose-time',scheduledAt:later(50),message:'¿Puedes recibirnos a esa hora?'});
   try {
     globalThis.fetch=async url=>new URL(url,'http://localhost').pathname==='/api/config'?Response.json({mode:'local'}):Response.json(visibleDatabase(db,responsible.id,'local'));
     render(React.createElement(Theme,null,React.createElement(CampusApp)));
@@ -387,9 +394,11 @@ test('responsable sin permiso de reportar tiene vista de sus CI y no acciones de
     await screen.findByRole('heading',{name:'Atención de mis CI'});
     await user.click(screen.getByRole('button',{name:/SOL-.*Atención del CI UI/}));
     const detail=within(screen.getByRole('dialog'));
-    assert.ok(detail.getByRole('tab',{name:'Coordinar atención'}));
-    assert.ok(detail.getByRole('button',{name:'Confirmar o cambiar la hora'}));
-    for(const name of ['Asignar atención','Iniciar trabajo','Confirmar y liberar','Asignar calificación']) assert.equal(detail.queryByRole('button',{name}),null);
+    // The CI responsible follows the visit and joins the conversation; the reporter confirms.
+    assert.ok(detail.getByText(/Falta que Solicitante de prueba confirme que estará/));
+    for(const name of ['Confirmo, estaré ahí','Asignar atención','Iniciar atención en sitio','Confirmar y liberar','Asignar calificación']) assert.equal(detail.queryByRole('button',{name}),null);
+    await user.click(detail.getByRole('tab',{name:'Conversación'}));
+    assert.ok(detail.getByLabelText('Escribe un mensaje'));assert.ok(detail.getByText(/propuso la visita para el/));
   } finally {cleanup();window.location.hash='';globalThis.fetch=previousFetch;}
 });
 
@@ -403,7 +412,7 @@ test('reportes por etapas: conteos, departamento, técnico y calificaciones abre
   const sent=mutate('local-requester','tickets',null,{title:'Reporte enviado UI',description:'Nuevo',areaId:area.id,location:'A'});
   const graded=mutate('local-requester','tickets',null,{title:'Reporte calificado UI',description:'Finalizado',areaId:area.id,location:'A'});
   mutate('local-admin','tickets',graded.id,{action:'assign',category:'Hardware',priority:'Media',assigneeId:'local-technician',scheduledAt:new Date(Date.now()+3600000).toISOString(),estimatedMinutes:60});
-  mutate('local-technician','tickets',graded.id,{action:'start'});
+  mutate('local-technician','tickets',graded.id,{action:'start',presenceNote:'Confirmado por teléfono'});
   mutate('local-technician','tickets',graded.id,{action:'resolve',diagnosis:'Fuente',resolution:'Se corrigió'});
   const evaluated=mutate('local-requester','tickets',graded.id,{action:'accept',comment:'Funciona',survey:{punctuality:'yes',problemSolved:'yes',attitude:'respectful',exceededTime:'no',communication:'clear',care:'yes'}});
   mutate(chief.id,'tickets',graded.id,{action:'grade',evaluationId:evaluated.evaluations[0].id,rating:4,comment:'Atención verificada'});

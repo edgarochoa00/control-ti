@@ -34,10 +34,10 @@ test('SLA distingue primera respuesta, tiempo de trabajo, pausas y reapertura si
   act('local-admin', 'settings', 'support', { sla: policies });
   const ticket = report();
   assign(ticket, {}, '2026-10-02T15:20:00Z');
-  let current = act('local-technician', 'tickets', ticket.id, { action: 'start' }, '2026-10-02T15:30:00Z');
+  let current = act('local-technician', 'tickets', ticket.id, { action: 'start', presenceNote: 'Confirmado por teléfono' }, '2026-10-02T15:30:00Z');
   current = act('local-technician', 'tickets', ticket.id, { action: 'wait', reason: 'Falta repuesto' }, '2026-10-02T15:45:00Z');
   assert.equal(slaStatus(current, '2026-10-02T18:00:00Z').label, 'En pausa');
-  current = act('local-technician', 'tickets', ticket.id, { action: 'start' }, '2026-10-02T18:00:00Z');
+  current = act('local-technician', 'tickets', ticket.id, { action: 'start', presenceNote: 'Confirmado por teléfono' }, '2026-10-02T18:00:00Z');
   current = act('local-technician', 'tickets', ticket.id, { action: 'resolve', diagnosis: 'Fuente', resolution: 'Se sustituyó' }, '2026-10-02T18:30:00Z');
   assert.equal(current.actualMinutes, 45); assert.equal(current.slaPausedMinutes, 135);
   const sla = slaStatus(current, '2026-10-03T18:00:00Z');
@@ -68,7 +68,7 @@ test('asignación comprueba especialidad, jornada, conflictos y menor carga disp
 test('hoja de trabajo, archivo del catálogo, liberación y calificación independiente con permisos', () => {
   const { db, act, report, assign } = setup();
   const ticket = report(); assign(ticket);
-  act('local-technician', 'tickets', ticket.id, { action: 'start' });
+  act('local-technician', 'tickets', ticket.id, { action: 'start', presenceNote: 'Confirmado por teléfono' });
   const sheet = { action: 'worksheet', diagnosis: 'Fuente dañada', checks: [{ label: 'Encendido y estabilidad', done: false }], materials: 'Fuente de 500 W', evidence: 'Prueba de encendido durante 15 minutos' };
   assert.throws(() => act('local-requester', 'tickets', ticket.id, sheet), e => e.status === 403);
   act('local-technician', 'tickets', ticket.id, sheet);
@@ -131,7 +131,7 @@ test('incidencias anteriores conservan folio, historial y primera respuesta al r
 
 test('solo el solicitante responde y solo el jefe de taller califica una encuesta completa', () => {
   const { db, act, report, assign } = setup();
-  const ticket=report();assign(ticket);act('local-technician','tickets',ticket.id,{action:'start'});
+  const ticket=report();assign(ticket);act('local-technician','tickets',ticket.id,{action:'start',presenceNote:'Confirmado por teléfono'});
   act('local-technician','tickets',ticket.id,{action:'resolve',diagnosis:'Fuente',resolution:'Cambio de fuente'});
   act('local-requester','tickets',ticket.id,{action:'release',comment:'Confirmo el funcionamiento'});
   const response={action:'evaluate',survey,comment:'El técnico explicó el trabajo'};
@@ -158,7 +158,7 @@ test('solo el solicitante responde y solo el jefe de taller califica una encuest
 test('una encuesta negativa reabre el trabajo; su calificación conserva los tiempos de esa visita', () => {
   const { db, act, report, assign } = setup();
   const ticket=report();assign(ticket);
-  act('local-technician','tickets',ticket.id,{action:'start'},'2026-10-02T15:00:00Z');
+  act('local-technician','tickets',ticket.id,{action:'start',presenceNote:'Confirmado por teléfono'},'2026-10-02T15:00:00Z');
   act('local-technician','tickets',ticket.id,{action:'resolve',diagnosis:'Fuente',resolution:'Se cambió'},'2026-10-02T15:20:00Z');
   act('local-requester','tickets',ticket.id,{action:'release',comment:'Revisé el equipo'},'2026-10-02T15:21:00Z');
   const returned=act('local-requester','tickets',ticket.id,{action:'evaluate',survey:{...survey,problemSolved:'partially',exceededTime:'yes',attitude:'disrespectful'},comment:'Se apaga nuevamente'},'2026-10-02T15:22:00Z');
@@ -166,7 +166,7 @@ test('una encuesta negativa reabre el trabajo; su calificación conserva los tie
   assert.equal(returned.evaluations[0].actualMinutes,20);
   const firstGrade=act('local-chief','tickets',ticket.id,{action:'grade',evaluationId:returned.evaluations[0].id,rating:1,comment:'La solución fue incompleta'},'2026-10-02T15:23:00Z');
   assert.equal(firstGrade.status,'Reabierto');
-  act('local-technician','tickets',ticket.id,{action:'start'},'2026-10-02T16:00:00Z');
+  act('local-technician','tickets',ticket.id,{action:'start',presenceNote:'Confirmado por teléfono'},'2026-10-02T16:00:00Z');
   act('local-technician','tickets',ticket.id,{action:'resolve',diagnosis:'Conector suelto',resolution:'Se ajustó'},'2026-10-02T16:10:00Z');
   act('local-requester','tickets',ticket.id,{action:'release',comment:'Ahora funciona'},'2026-10-02T16:11:00Z');
   const answered=act('local-requester','tickets',ticket.id,{action:'evaluate',survey,comment:'Se completó la solución'},'2026-10-02T16:12:00Z');

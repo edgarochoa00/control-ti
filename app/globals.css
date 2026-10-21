@@ -433,3 +433,69 @@ html,body{background:var(--bg);color:var(--text)}
 @media (max-width: 650px) { .support-ticket-filters > label { flex: 1; min-width: 120px; } .worksheet-checks > div { flex-wrap: wrap; } }
 
 .software-details dd { white-space:pre-wrap; }
+/* Header on phones and tablets: keep refresh and sign-out reachable (they were hidden under 900px). */
+@media(max-width:900px){.command-account>.rt-IconButton{display:inline-flex}}
+@media(max-width:680px){.command-account{gap:6px}.command-account .rt-IconButton{width:36px;height:36px}.command-header-bottom{position:relative}.command-header-bottom:after{content:'';position:absolute;top:0;right:0;bottom:0;width:34px;pointer-events:none;background:linear-gradient(90deg,transparent,#14171c)}.command-header-bottom>nav{padding-right:30px}}
+
+/* Visit agreement between the technician and the person who reported. */
+.visit-card{display:grid;grid-template-columns:auto 1fr auto;gap:14px 16px;align-items:center;margin:18px 0 6px;padding:16px 18px;border:1px solid var(--line);border-radius:11px;background:var(--panel-raised)}
+.visit-card .visit-icon{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:#2a2620;color:var(--accent)}
+.visit-card.green{border-color:#3d5a49;background:#18231d}.visit-card.green .visit-icon{background:#20342a;color:#8fd3a8}
+.visit-card.amber{border-color:#5b4a2c;background:#221e17}
+.visit-card.red{border-color:#6a3a36;background:#251918}.visit-card.red .visit-icon{background:#3a2422;color:#f0a39b}
+.visit-copy small{display:block;font-size:11px;letter-spacing:1.1px;color:var(--muted);margin-bottom:5px}
+.visit-copy strong{display:block;font-size:15px;color:var(--text);font-weight:600}
+.visit-copy p{font-size:13px;color:var(--text-secondary);margin-top:5px;line-height:1.55}
+.visit-copy .visit-quote{color:var(--muted);font-style:italic}
+.visit-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}
+@media(max-width:760px){.visit-card{grid-template-columns:auto 1fr}.visit-actions{grid-column:1/-1;justify-content:flex-start}.visit-actions .action-button{flex:1 1 auto}}
+
+/* Conversation of a request. */
+.conversation{padding-top:16px}
+.conversation-thread{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:12px;max-height:440px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+.conversation .bubble{max-width:82%;align-self:flex-start;background:var(--panel-raised);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:11px 14px}
+.conversation .bubble.mine{align-self:flex-end;background:#2b261d;border-color:#4d4231;border-radius:14px 4px 14px 14px}
+.conversation .bubble header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-bottom:6px}
+.conversation .bubble strong{font-size:12px;color:var(--text)}
+.conversation .bubble header span{font-size:11px;color:var(--accent)}
+.conversation .bubble time,.conversation .system-entry time{font-size:11px;color:var(--muted)}
+.conversation .bubble p{font-size:13px;line-height:1.6;color:var(--text-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
+.conversation .system-entry{align-self:center;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:6px 8px;max-width:92%;text-align:center;color:var(--muted);font-size:12px}
+.conversation .system-entry p{color:var(--text-secondary)}
+.conversation-empty{margin-top:16px;font-size:13px;color:var(--muted)}
+.conversation-composer{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.conversation-composer>div:last-child{display:flex;justify-content:flex-end}
+.tab-count{margin-left:6px;font-size:11px;padding:0 6px;border-radius:9px;background:#2b261d;color:var(--accent)}
+
+/* Small signals on request rows and cards: next step, visit status and unread messages. */
+.ticket-signals{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.signal{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1.6;padding:1px 8px;border-radius:20px;border:1px solid var(--line);color:var(--text-secondary);background:#1d2027}
+.signal.action{border-color:#6a5734;color:#ecd3a5;background:#2a241a}
+.signal.green{border-color:#3d5a49;color:#9fd8b3;background:#18231d}
+.signal.amber{border-color:#5b4a2c;color:#e6c88f}
+.signal.red{border-color:#6a3a36;color:#f0a39b}
+.signal.chat{border-color:#3b4b68;color:#a9c3ee;background:#1a2130}
+.attention-row>div{min-width:0}
+
+/* Notifications toolbar and read-only banner. */
+.notification-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.stale-banner{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;margin-bottom:20px;border:1px solid #5b4a2c;border-radius:10px;background:#221e17;color:#e6c88f;font-size:13px;line-height:1.6}
+.stale-banner strong{color:#f2dcb0}
+.connection-status.offline{color:#e6c88f}.connection-status.offline i{background:#d39b4a}
+/* The toast lives outside the Radix theme root (above dialogs), so it sets its own font. */
+.app-toast{font-family:'Inter Variable',Inter,sans-serif;pointer-events:auto}
+
+/* Request progress: full labels on wide screens; on phones a single row of steps and the current one in words. */
+.progress-summary{display:none}
+@media(max-width:860px){
+  .ticket-progress{display:flex;gap:4px;padding:16px 20px 8px;border-bottom:0}
+  .ticket-progress>div,.ticket-progress>div:last-child{flex-direction:row;gap:4px;flex:1}
+  .ticket-progress>div:last-child{flex:0}
+  .ticket-progress>div:not(:last-child):after{display:block;margin-left:0}
+  .ticket-progress>div>span{width:22px;height:22px}
+  .ticket-progress small{display:none}
+  .progress-summary{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;padding:0 20px 14px;background:#172130;border-bottom:1px solid #354968;font-size:12px;color:#7995ba}
+  .progress-summary strong{color:#d7b782;font-weight:600}
+}
+.conversation{padding-top:0}.conversation>.form-help:first-child{margin-top:0}
+@media(max-width:1200px){.connection-status.offline{display:flex}}

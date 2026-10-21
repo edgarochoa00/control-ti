@@ -99,7 +99,7 @@ test('bitácora CI reúne atención, servicio, liberación y nota; no expone inc
   const ticket=act('reporter','tickets',null,{title:'No enciende',description:'Falla de alimentación',areaId:a.id,equipmentId:equipment.id});
   const other=act('local-requester','tickets',null,{title:'Incidencia ajena',description:'Privada',areaId:a.id,equipmentId:equipment.id});
   act('local-admin','tickets',ticket.id,{action:'assign',assigneeId:'local-technician',category:'Hardware',priority:'Alta',scheduledAt:'2026-10-06T16:00:00Z',estimatedMinutes:60,serviceId:'power-supply'});
-  act('local-technician','tickets',ticket.id,{action:'start'},'2026-10-06T16:00:00Z');
+  act('local-technician','tickets',ticket.id,{action:'start',presenceNote:'Confirmado por teléfono'},'2026-10-06T16:00:00Z');
   act('local-technician','tickets',ticket.id,{action:'resolve',diagnosis:'Fuente dañada',resolution:'Se cambió la fuente'},'2026-10-06T16:20:00Z');
   act('reporter','tickets',ticket.id,{action:'release',comment:'Funciona'},'2026-10-06T16:25:00Z');
   const evaluated=act('reporter','tickets',ticket.id,{action:'evaluate',survey,comment:'Buena atención'},'2026-10-06T16:30:00Z');
@@ -113,27 +113,32 @@ test('bitácora CI reúne atención, servicio, liberación y nota; no expone inc
   for(const stage of ['assigned','processing','completed','released','graded']) assert.equal(report.technicians.find(person=>person.id==='local-technician').counts[stage],1);
 });
 
-test('responsable sin permisos recibe solo incidencias de su CI y confirma hora sin poder validar, calificar o asignar', () => {
+test('responsable sin permisos ve solo incidencias de su CI y conversa sin poder confirmar, validar, calificar o asignar', () => {
   const {db,act,a,equipment} = setup();
   act('local-admin','equipment',equipment.id,{responsibleId:'responsible'});
   const ticket=act('reporter','tickets',null,{title:'Revisión CI',description:'No responde',areaId:a.id,equipmentId:equipment.id});
   const unrelated=act('reporter','tickets',null,{title:'Otro reporte',description:'Sin CI',areaId:a.id,location:'Otra mesa'});
   act('local-admin','tickets',ticket.id,{action:'assign',assigneeId:'local-technician',category:'Hardware',priority:'Media',scheduledAt:'2026-10-06T16:00:00Z',estimatedMinutes:60});
   const proposed=act('local-technician','tickets',ticket.id,{action:'propose-time',scheduledAt:'2026-10-06T17:00:00Z',message:'¿Puedes recibirnos a esta hora?'});
+  act('local-technician','tickets',ticket.id,{action:'contact',message:'Llevaré una fuente de repuesto.'});
   const snapshot=visibleDatabase(db,'responsible','local');
   assert.deepEqual(snapshot.tickets.map(item=>item.id),[ticket.id]); assert.equal(snapshot.equipment.length,0);
   assert.ok(snapshot.equipmentOptions.some(item=>item.id===equipment.id&&item.responsibleId==='responsible'));
   assert.equal(isCoordinationCurrent(snapshot,snapshot.tickets[0]),true);
   assert.ok(snapshot.users.some(person=>person.id==='local-technician'));
+  assert.ok(snapshot.users.some(person=>person.id==='reporter'));
   assert.ok(!snapshot.users.some(person=>person.id==='outside'));
-  assert.ok(snapshot.notifications.some(item=>item.title==='Hora de atención propuesta')); assert.equal(snapshot.assignmentTurns.length,0);
+  assert.ok(snapshot.notifications.some(item=>item.kind==='conversation')); assert.equal(snapshot.assignmentTurns.length,0);
+  assert.ok(!snapshot.notifications.some(item=>/visita/i.test(item.title)));
   assert.equal(snapshot.users.some(person=>'email' in person),false);
   assert.throws(()=>act('responsible','tickets',unrelated.id,{action:'contact',message:'Acceso ajeno'}),error=>error.status===404);
+  act('responsible','tickets',ticket.id,{action:'contact',message:'Dejo la oficina abierta.'});
   for(const action of ['release','evaluate','grade','assign','start']) assert.throws(()=>act('responsible','tickets',ticket.id,{action,...(action==='release'?{comment:'Funciona'}:{})}),error=>[403,422].includes(error.status));
-  assert.equal(act('responsible','tickets',ticket.id,{action:'respond-time',proposalId:proposed.coordination.proposalId,accepted:true}).scheduledAt,'2026-10-06T17:00:00.000Z');
+  assert.throws(()=>act('responsible','tickets',ticket.id,{action:'respond-time',proposalId:proposed.coordination.proposalId,accepted:true}),error=>error.status===403);
+  assert.equal(act('reporter','tickets',ticket.id,{action:'respond-time',proposalId:proposed.coordination.proposalId,accepted:true}).scheduledAt,'2026-10-06T17:00:00.000Z');
 });
 
-test('reasignación o cambio de responsable invalida confirmaciones antiguas y retira acceso anterior', () => {
+test('reasignación invalida propuestas anteriores y cambiar el responsable retira su acceso sin anular la visita acordada', () => {
   const {db,act,a,equipment} = setup();
   act('local-admin','equipment',equipment.id,{responsibleId:'responsible'});
   const ticket=act('reporter','tickets',null,{title:'CI',description:'Prueba',areaId:a.id,equipmentId:equipment.id});
@@ -142,12 +147,13 @@ test('reasignación o cambio de responsable invalida confirmaciones antiguas y r
   const propose=()=>act('local-technician','tickets',ticket.id,{action:'propose-time',scheduledAt:'2026-10-06T17:00:00Z',message:'Propuesta'});
   const previous=propose().coordination.proposalId;
   act('local-admin','tickets',ticket.id,assign);
-  assert.throws(()=>act('responsible','tickets',ticket.id,{action:'respond-time',proposalId:previous,accepted:true}),error=>error.status===409);
+  assert.throws(()=>act('reporter','tickets',ticket.id,{action:'respond-time',proposalId:previous,accepted:true}),error=>error.status===409);
   propose();
   act('local-admin','equipment',equipment.id,{responsibleId:'local-requester'});
   assert.equal(visibleDatabase(db,'responsible','local').tickets.length,0);
-  assert.equal(db.tickets.find(item=>item.id===ticket.id).coordination.status,'Invalidada');
-  assert.ok(visibleDatabase(db,'local-requester','local').notifications.some(item=>item.title==='Responsable del CI actualizado'));
+  const record=db.tickets.find(item=>item.id===ticket.id);
+  assert.equal(record.coordination.status,'Propuesta');assert.equal(isCoordinationCurrent(db,record),true);
+  assert.ok(visibleDatabase(db,'local-requester','local').notifications.some(item=>item.title==='Eres responsable del equipo de esta solicitud'));
 });
 
 test('rotación automática alterna técnicos tras terminar trabajos y registra opciones manuales', () => {

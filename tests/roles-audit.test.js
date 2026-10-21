@@ -14,7 +14,7 @@ function fixture() {
   const equip=act('local-admin','equipment',null,{name:'Equipo A',inventory:'AUD-A',type:'Computadora',areaId:a.id,location:'Mesa A',cost:25000,supplier:'Proveedor privado',specs:{ip:'10.0.0.1'}});
   const report=(uid='requester-a',area=a)=>act(uid,'tickets',null,{title:'Falla de prueba',description:'No enciende',areaId:area.id,location:'Mesa',...(area.id===a.id?{equipmentId:equip.id}:{})});
   const assign=(t,uid='tech-a')=>act('manager-a','tickets',t.id,{action:'assign',category:'Hardware',priority:'Alta',assigneeId:uid,scheduledAt:'2026-10-02T15:00:00Z',estimatedMinutes:30});
-  const resolved=(t,uid='tech-a')=>{assign(t,uid);act(uid,'tickets',t.id,{action:'start'});return act(uid,'tickets',t.id,{action:'resolve',diagnosis:'Fuente',resolution:'Se sustituyó'},'2026-10-02T15:20:00Z');};
+  const resolved=(t,uid='tech-a')=>{assign(t,uid);act(uid,'tickets',t.id,{action:'start',presenceNote:'Confirmado por teléfono'});return act(uid,'tickets',t.id,{action:'resolve',diagnosis:'Fuente',resolution:'Se sustituyó'},'2026-10-02T15:20:00Z');};
   const answered=(t,uid='tech-a',answers=survey)=>{resolved(t,uid);act(t.requesterId,'tickets',t.id,{action:'release',comment:'Revisado'});return act(t.requesterId,'tickets',t.id,{action:'evaluate',survey:answers,comment:'Atención revisada'});};
   return {db,act,a,b,add,equip,report,assign,resolved,answered};
 }
@@ -27,14 +27,23 @@ test('RA01 cambio de rol sin permisos explícitos elimina facultades heredadas',
   assert.equal(has(user,'tickets.manage'),false);
   assert.equal(db.events.at(-1).label,'Permisos actualizados');
 });
-test('RA02 permisos personalizados requieren concesión explícita y la nota queda reservada al jefe',()=>{
-  const {act,a,report}=fixture();
+test('RA02 cada perfil solo recibe las acciones de su rol: el técnico no reporta y la nota queda reservada al jefe',()=>{
+  const {db,act,a,report}=fixture();
   rejects(()=>act('local-admin','users','tech-a',{permissions:['tickets.work','tickets.grade']}),422);
-  const granted=act('local-admin','users','observer',{permissions:['tickets.manage']});
-  assert.equal(has(granted,'tickets.manage'),true);
-  act('observer','tickets',report().id,{action:'classify',category:'Hardware',priority:'Alta'});
+  rejects(()=>act('local-admin','users','tech-a',{permissions:['tickets.work','tickets.create']}),422);
+  rejects(()=>act('local-admin','users','observer',{permissions:['tickets.manage']}),422);
+  rejects(()=>act('local-admin','users','manager-a',{permissions:['tickets.manage','tickets.work']}),422);
+  // Older records that stored a permission outside the role keep behaving like the role.
+  db.users.find(u=>u.id==='tech-a').permissions.push('tickets.create','tickets.manage');
+  const legacy=db.users.find(u=>u.id==='tech-a');
+  assert.equal(has(legacy,'tickets.create'),false);assert.equal(has(legacy,'tickets.manage'),false);
+  rejects(()=>act('tech-a','tickets',null,{title:'Falla',description:'X',areaId:a.id,location:'A'}),403);
+  rejects(()=>act('tech-a','tickets',report().id,{action:'classify',category:'Hardware',priority:'Alta'}),404);
+  const granted=act('local-admin','users','manager-a',{permissions:[...defaults.manager,'inventory.write']});
+  assert.equal(has(granted,'inventory.write'),true);
   assert.equal(has({...granted,role:'chief',active:false,permissions:['tickets.grade']},'tickets.grade'),false);
   assert.equal(has({active:true,role:'admin',permissions:[]},'tickets.grade'),false);
+  assert.equal(has({active:true,role:'admin',permissions:[]},'tickets.work'),false);
 });
 test('RA03 técnico con área retirada pierde acceso al historial ajeno',()=>{
   const {act,db,report,answered,b}=fixture();const t=report(),done=answered(t);
@@ -77,16 +86,16 @@ test('RA08 retirar un acceso con trabajo operativo exige reasignar primero',()=>
   rejects(()=>act('local-admin','users','tech-a',{permissions:['inventory.read']}),422);
   rejects(()=>act('local-admin','users','tech-a',{areaIds:[b.id]}),422);
 });
-test('RA09 un jefe que participó en parte de la atención tampoco puede calificarla',()=>{
-  const {act,add,report,assign}=fixture();act('local-admin','users','chief-a',{permissions:[...defaults.chief,'tickets.work']});add('chief-2','chief');
-  const t=report();assign(t,'chief-a');act('chief-a','tickets',t.id,{action:'start'});
-  act('chief-a','tickets',t.id,{action:'wait',reason:'Cambio de turno'},'2026-10-02T15:05:00Z');assign(t);
-  act('tech-a','tickets',t.id,{action:'start'},'2026-10-02T15:10:00Z');act('tech-a','tickets',t.id,{action:'resolve',diagnosis:'Fuente',resolution:'Cambio'},'2026-10-02T15:20:00Z');
-  act('requester-a','tickets',t.id,{action:'release',comment:'Listo'});const done=act('requester-a','tickets',t.id,{action:'evaluate',survey,comment:'Dos participantes'});
+test('RA09 el jefe no atiende trabajos y una participación registrada antes le impide calificar esa visita',()=>{
+  const {db,act,add,report,assign,answered}=fixture();add('chief-2','chief');
+  rejects(()=>act('local-admin','users','chief-a',{permissions:[...defaults.chief,'tickets.work']}),422);
+  rejects(()=>assign(report(),'chief-a'),422);
+  // Records from before the role rules may list the chief among the participants.
+  const t=report();const done=answered(t);db.tickets.find(item=>item.id===t.id).evaluations[0].contributorIds=['chief-a','tech-a'];
   const grade={action:'grade',evaluationId:done.evaluations[0].id,rating:4,comment:'Revisión independiente'};
   rejects(()=>act('chief-a','tickets',t.id,grade),403);
-  assert.deepEqual(new Set(done.evaluations[0].contributorIds),new Set(['chief-a','tech-a']));
   assert.equal(act('chief-2','tickets',t.id,grade).status,'Cerrado');
+  rejects(()=>assign(report(),'requester-a'),422);
 });
 test('RA10 jefe que reportó fuera de su alcance no puede usar su rol para calificar',()=>{
   const {db,act,report,answered,b}=fixture();const t=report('chief-a');const done=answered(t);
@@ -106,8 +115,8 @@ test('RA12 encargado solo clasifica y asigna dentro de su área',()=>{
 });
 test('RA13 no basta tener tickets work para atender un reporte no asignado',()=>{
   const {act,add,report,assign}=fixture();add('tech-2','technician');const t=report();assign(t);
-  rejects(()=>act('tech-2','tickets',t.id,{action:'start'}),404);
-  rejects(()=>act('manager-a','tickets',t.id,{action:'start'}),403);
+  rejects(()=>act('tech-2','tickets',t.id,{action:'start',presenceNote:'Confirmado por teléfono'}),404);
+  rejects(()=>act('manager-a','tickets',t.id,{action:'start',presenceNote:'Confirmado por teléfono'}),403);
 });
 test('RA14 administrador no sustituye al reportante ni al jefe al concluir',()=>{
   const {act,report,resolved}=fixture();const t=report();resolved(t);
@@ -141,17 +150,22 @@ test('RA18 repetición de calificación y encuesta no reescribe lo guardado',()=
   assert.deepEqual(db,before);
 });
 test('RA19 inventario exige permiso y alcance tanto en origen como destino',()=>{
-  const {db,act,a,b,equip}=fixture();act('local-admin','users','observer',{permissions:['inventory.write']});
-  rejects(()=>act('observer','equipment',equip.id,{areaId:b.id}),403);
+  const {db,act,a,b,equip}=fixture();rejects(()=>act('local-admin','users','observer',{permissions:['inventory.write']}),422);
+  act('local-admin','users','tech-a',{permissions:[...defaults.technician,'inventory.write']});
+  rejects(()=>act('tech-a','equipment',equip.id,{areaId:b.id}),403);
   const other=act('local-admin','equipment',null,{name:'Equipo B',inventory:'AUD-B',type:'Laptop',areaId:b.id,location:'B'});
-  rejects(()=>act('observer','equipment',other.id,{areaId:a.id}),403);
-  assert.equal(visibleDatabase(db,'observer','local').equipment.length,1);
+  rejects(()=>act('tech-a','equipment',other.id,{areaId:a.id}),403);
+  assert.equal(visibleDatabase(db,'tech-a','local').equipment.length,1);
+  // Without inventory editing, the technical record is shared but cost and supplier are not.
+  act('local-admin','users','tech-a',{permissions:defaults.technician});
+  const record=visibleDatabase(db,'tech-a','local').equipment[0];
+  assert.equal(record.cost,undefined);assert.equal(record.supplier,undefined);assert.equal(record.specs.ip,'10.0.0.1');
 });
-test('RA20 áreas requieren permiso y alcance global',()=>{
-  const {act}=fixture();act('local-admin','users','observer',{permissions:['areas.write']});
-  rejects(()=>act('observer','areas',null,{name:'C',building:'C'}),403);
-  act('local-admin','users','observer',{scope:'all'});
-  assert.equal(act('observer','areas',null,{name:'C',building:'C'}).name,'C');
+test('RA20 solo administración administra áreas',()=>{
+  const {act}=fixture();
+  rejects(()=>act('local-admin','users','manager-a',{permissions:[...defaults.manager,'areas.write']}),422);
+  rejects(()=>act('manager-a','areas',null,{name:'C',building:'C'}),403);
+  assert.equal(act('local-admin','areas',null,{name:'C',building:'C'}).name,'C');
 });
 test('RA21 administración no puede modificar su propio acceso',()=>{
   const {act,db}=fixture();rejects(()=>act('local-admin','users','local-admin',{active:false}),403);assert.equal(db.users[0].active,true);
@@ -165,7 +179,9 @@ test('RA22 usuarios no administradores no gestionan accesos ni catálogo ni SLA'
 });
 test('RA23 notificaciones son privadas y el directorio del solicitante es mínimo',()=>{
   const {act,db,report,assign}=fixture();const t=report();assign(t);const snapshot=visibleDatabase(db,'requester-a','local');
-  assert.deepEqual(snapshot.users.map(u=>u.id),['requester-a']);assert.equal(snapshot.users[0].email,undefined);
+  // The requester only learns who attends the report, without email or permissions.
+  assert.deepEqual(snapshot.users.map(u=>u.id),['requester-a','tech-a']);assert.ok(snapshot.users.every(u=>u.email===undefined));
+  assert.equal(snapshot.users.find(u=>u.id==='tech-a').permissions,undefined);
   assert.ok(snapshot.notifications.every(n=>n.userId==='requester-a'));
   const n=db.notifications.find(n=>n.userId==='tech-a');rejects(()=>act('requester-a','notifications',n.id,{read:true}),404);
 });
@@ -191,12 +207,14 @@ test('RA26 encuesta no reemplaza una calificación histórica ya aceptada',()=>{
   assert.deepEqual(db,before);
 });
 test('RA27 participación de una visita no impide calificar una visita posterior independiente',()=>{
-  const {act,report,assign}=fixture();act('local-admin','users','chief-a',{permissions:[...defaults.chief,'tickets.work']});const t=report();assign(t,'chief-a');
-  act('chief-a','tickets',t.id,{action:'start'});act('chief-a','tickets',t.id,{action:'resolve',diagnosis:'Fuente',resolution:'Revisión'},'2026-10-02T15:10:00Z');
+  const {db,act,add,report,assign}=fixture();add('tech-2','technician');const t=report();assign(t);
+  act('tech-a','tickets',t.id,{action:'start',presenceNote:'Confirmado por teléfono'});act('tech-a','tickets',t.id,{action:'resolve',diagnosis:'Fuente',resolution:'Revisión'},'2026-10-02T15:10:00Z');
   act('requester-a','tickets',t.id,{action:'release',comment:'Revisado'});const first=act('requester-a','tickets',t.id,{action:'evaluate',survey:{...survey,problemSolved:'no'},comment:'Continúa fallando'});
-  assign(t);act('tech-a','tickets',t.id,{action:'start'},'2026-10-02T16:00:00Z');act('tech-a','tickets',t.id,{action:'resolve',diagnosis:'Conector',resolution:'Se ajustó'},'2026-10-02T16:10:00Z');
+  // A record from before the role rules lists the chief as a participant of the first visit.
+  db.tickets.find(item=>item.id===t.id).evaluations[0].contributorIds=['tech-a','chief-a'];
+  assign(t,'tech-2');act('tech-2','tickets',t.id,{action:'start',presenceNote:'Confirmado por teléfono'},'2026-10-02T16:00:00Z');act('tech-2','tickets',t.id,{action:'resolve',diagnosis:'Conector',resolution:'Se ajustó'},'2026-10-02T16:10:00Z');
   act('requester-a','tickets',t.id,{action:'release',comment:'Listo'});const second=act('requester-a','tickets',t.id,{action:'evaluate',survey,comment:'Ahora funciona'});
-  assert.deepEqual(second.evaluations[1].contributorIds,['tech-a']);
+  assert.deepEqual(second.evaluations[1].contributorIds,['tech-2']);
   assert.equal(act('chief-a','tickets',t.id,{action:'grade',evaluationId:second.evaluations[1].id,rating:4,comment:'Segunda visita independiente'}).status,'Cerrado');
   rejects(()=>act('chief-a','tickets',t.id,{action:'grade',evaluationId:first.evaluations[0].id,rating:1,comment:'Visita propia'}),403);
 });
