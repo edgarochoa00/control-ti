@@ -4,9 +4,9 @@ import { FeedbackAnswers } from './feedback.js';
 import { incidentCategories, slaStatus } from '../../lib/campus/support.js';
 import { canCoordinateAsResponsible, canCoordinateAsTechnician, planningStates, visitState } from '../../lib/campus/coordination.js';
 import { Tabs, Avatar, Progress } from '@radix-ui/themes';
-import { ArrowRight, ArrowUpRight, Plus, Monitor, ClipboardList, Wrench, Building2, Users, CalendarDays, Clock3, CheckCircle2, Star, Search, LayoutGrid, List, Columns3, Filter, X, ChevronLeft, ChevronRight, MapPin, SlidersHorizontal, ShieldCheck, Bell, History, CircleDot, Laptop, Printer, Network, MessageSquare, CheckCheck } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Plus, Monitor, ClipboardList, Wrench, Building2, Users, CalendarDays, Clock3, CheckCircle2, Star, Search, LayoutGrid, List, Columns3, Filter, X, ChevronLeft, ChevronRight, MapPin, SlidersHorizontal, ShieldCheck, Bell, History, CircleDot, Laptop, Printer, Network, MessageSquare, CheckCheck, Package } from 'lucide-react';
 import { networkTypes, reviewStatus } from '../../lib/campus/inventory.js';
-import { types, equipmentStates, ticketStates, priorities, roles, permissionLabels, has, inArea, isPending, isAwaitingRequester, isAwaitingReview, isSupportStaff, canGradeEvaluation, allowedPermission } from '../../lib/campus/catalog.js';
+import { types, equipmentStates, componentStates, ticketStates, priorities, roles, permissionLabels, has, inArea, isPending, isAwaitingRequester, isAwaitingReview, isSupportStaff, canGradeEvaluation, allowedPermission } from '../../lib/campus/catalog.js';
 import { Button, IconButton, Badge, SearchBox, ViewSwitch, Empty, DeviceArt, EquipmentScene, EventList, fmt, normalized, areaName } from './ui.js';
 import { visitLabel } from './ticket-detail.js';
 
@@ -15,6 +15,7 @@ const effectivePermissions = person => (person.permissions || []).filter(p => al
 // What the person on screen has to do next with a request, if anything.
 export function nextStep(db, ticket) {
   const me = db.me, visit = ticket.assigneeId && planningStates.includes(ticket.status) ? visitState(db, ticket) : null;
+  if (me.role === 'chief' && has(me, 'tickets.grade') && inArea(me, ticket.areaId) && ticket.rfc?.status === 'Pendiente de autorización') return 'Decide el RFC';
   if (visit?.status === 'proposed' && !visit.expired && visit.counterpart?.id === me.id) return 'Confirma la visita';
   if (ticket.requesterId === me.id && ticket.status === 'Pendiente de validación') return 'Confirma la reparación';
   if (ticket.requesterId === me.id && ticket.status === 'Pendiente de evaluación') return 'Responde la encuesta';
@@ -43,6 +44,7 @@ export function Home({ db, navigate, openForm, openTicket }) {
   const scheduled = pending.filter(t=>t.scheduledAt&&!isAwaitingRequester(t)&&(manage||t.assigneeId===db.me.id||responsibleOnly&&canCoordinateAsResponsible(db,db.me,t))).sort((a,b)=>a.scheduledAt.localeCompare(b.scheduledAt));
   const actions = [
     has(db.me,'inventory.write') && {icon:Monitor,title:'Registrar equipo',text:'Ubícalo y guarda sus características.',run:()=>openForm('equipment'),color:'blue'},
+    has(db.me,'components.write') && {icon:Package,title:'Registrar componente',text:'Agrega un componente con folio único en almacén.',run:()=>openForm('components'),color:'blue'},
     has(db.me,'tickets.create') && {icon:Wrench,title:'Reportar una falla',text:'Solicita ayuda para un equipo o área.',run:()=>openForm('tickets'),color:'orange'},
     db.tickets.some(ticket=>canCoordinateAsResponsible(db,db.me,ticket)) && {icon:Clock3,title:'Coordinar atención de mis CI',text:'Acuerda la hora con el técnico asignado.',run:()=>navigate('coordination'),color:'violet'},
     has(db.me,'areas.write') && {icon:Building2,title:'Organizar áreas',text:'Define las áreas y ubicaciones de tu organización.',run:()=>navigate('areas'),color:'violet'},
@@ -85,6 +87,31 @@ export function People({db,openForm}) {const [query,setQuery]=useState('');retur
 export function Notifications({db,onOpen,onReadAll}) {
   const [busy,setBusy]=useState(false);const unread=db.notifications.filter(n=>!n.read).length;
   return <section className="surface">{unread>0&&<header className="notification-toolbar"><span>{unread} sin leer</span><Button variant="secondary" icon={CheckCheck} disabled={busy} onClick={async()=>{setBusy(true);try{await onReadAll();}finally{setBusy(false);}}}>Marcar todo como leído</Button></header>}{db.notifications.length?<div className="notification-feed">{[...db.notifications].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(n=><button className={`notification-item ${!n.read?'unread':''}`} key={n.id} onClick={()=>onOpen(n)}><span className="notification-mark">{n.kind==='conversation'?<MessageSquare size={20}/>:<Bell size={20}/>}</span><div><strong>{n.title}</strong><p>{n.detail}</p><small>{fmt(n.createdAt,true)}</small></div>{!n.read&&<span className="unread-indicator"/>}<ChevronRight size={18}/></button>)}</div>:<Empty icon={Bell} title="Estás al día" text="Las asignaciones, visitas, mensajes y evaluaciones que te correspondan aparecerán aquí."/>}</section>;
+}
+
+export function Components({db,openForm}) {
+  const [query,setQuery]=useState(''),[status,setStatus]=useState('');
+  const list=db.components||[];
+  const rows=list.filter(c=>(!status||c.status===status)&&normalized(`${c.code} ${c.name} ${c.category} ${c.brand} ${c.model} ${c.serial} ${c.location} ${areaName(db,c.areaId)}`).includes(normalized(query))).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+  return <>
+    <div className="inventory-summary">
+      <span><strong>{list.length}</strong> componentes registrados</span>
+      <span className="summary-divider"/>
+      <span><i className="dot green"/>{list.filter(c=>c.status==='Disponible').length} disponibles</span>
+      <span><i className="dot amber"/>{list.filter(c=>c.status==='Reservado en RFC').length} en RFC</span>
+      <span><i className="dot blue"/>{list.filter(c=>c.status==='Reemplazado').length} reemplazados</span>
+    </div>
+    <div className="collection-controls">
+      <SearchBox value={query} onChange={setQuery} placeholder="Buscar por folio, nombre, categoría o serie…"/>
+      <div>
+        <select className="filter-select" aria-label="Filtrar componentes por estado" value={status} onChange={e=>setStatus(e.target.value)}>
+          <option value="">Todos los estados</option>
+          {componentStates.map(s=><option key={s}>{s}</option>)}
+        </select>
+      </div>
+    </div>
+    {!list.length?<section className="surface"><Empty icon={Package} title="Almacén de componentes vacío" text="El encargado de almacén registra cada componente con su propio folio único para reposiciones mediante RFC.">{has(db.me,'components.write')&&<Button icon={Plus} onClick={()=>openForm('components')}>Registrar primer componente</Button>}</Empty></section>:!rows.length?<section className="surface"><Empty icon={Search} title="Sin coincidencias" text="Prueba con otro folio o estado."/></section>:<section className="surface"><div className="table-scroll"><table><thead><tr><th>Folio / Componente</th><th>Categoría / Serie</th><th>Área / Ubicación</th><th>Estado</th><th>RFC asociado</th><th/></tr></thead><tbody>{rows.map(c=><tr key={c.id}><td><strong>{c.code}</strong><small>{c.name}</small></td><td>{c.category}<small>{[c.brand,c.model,c.serial].filter(Boolean).join(' · ')||'Sin serie'}</small></td><td>{areaName(db,c.areaId)}<small>{c.location||'Almacén'}</small></td><td><Badge value={c.status}/></td><td>{c.usedInRfcCode||'—'}</td><td>{has(db.me,'components.write')&&<IconButton label={`Editar ${c.code}`} onClick={()=>openForm('components',c)}><SlidersHorizontal size={18}/></IconButton>}</td></tr>)}</tbody></table></div></section>}
+  </>;
 }
 
 function FieldFilter({label,value,onChange,options}) {return <label>{label}<select aria-label={'Filtrar por '+label.toLowerCase()} value={value} onChange={e=>onChange(e.target.value)}><option value="">Todos</option>{options.map(o=><option key={typeof o==='string'?o:o.value} value={typeof o==='string'?o:o.value}>{typeof o==='string'?o:o.label}</option>)}</select></label>;}

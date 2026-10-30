@@ -45,7 +45,7 @@ test('reportes actuales: etapas excluyentes, encuesta sin nota no se confunde co
   const db = reportDatabase(states.map((status, index) => reportTicket(String(index), { status, assigneeId: index ? 't1' : '', assigneeName: 'Técnico uno', evaluations: status === 'Cerrado' ? [chiefGrade()] : [] })));
   db.tickets.push(reportTicket('legacy', { status: 'Cerrado', evaluations: [{ rating: 5, accepted: true, createdAt: reportNow }] }));
   const report = computeIncidentReports(db, { days: 7, now: reportNow });
-  assert.deepEqual(report.counts, { sent: 1, processing: 4, completed: 1, released: 2, graded: 1, assigned: 9, cancelled: 1, other: 1 });
+  assert.deepEqual(report.counts, { sent: 1, processing: 4, completed: 1, released: 2, graded: 1, assigned: 9, unfinished: 0, cancelled: 1, other: 1 });
   assert.equal(report.total, 11);
   assert.equal(report.departments[0].counts.released, 2);
   assert.equal(report.technicians[0].counts.graded, 1);
