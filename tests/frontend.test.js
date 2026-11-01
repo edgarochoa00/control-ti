@@ -278,7 +278,7 @@ test('roles UI01 navegación y rutas manuales respetan cada perfil',async()=>{
   const {emptyDatabase,mutateDatabase,visibleDatabase}=await import('../lib/campus/domain.js');
   const previousFetch=globalThis.fetch;
   try {
-    for(const role of ['requester','technician','manager','chief','admin']){
+    for(const role of ['requester','technician','warehouse','manager','chief','admin']){
       cleanup();window.location.hash='';const db=emptyDatabase(true);
       const a=mutateDatabase(db,'local-admin','areas',null,{name:'Área UI roles',building:'A'});
       const profile=role==='admin'?db.users[0]:mutateDatabase(db,'local-admin','users',null,{uid:`ui-${role}`,name:`Persona ${role}`,email:`${role}@example.com`,role,active:true,scope:'areas',areaIds:[a.id]});
@@ -290,6 +290,17 @@ test('roles UI01 navegación y rutas manuales respetan cada perfil',async()=>{
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Calificaciones'})),role==='chief');
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Tareas asignadas'})),role==='technician');
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Analíticas'})),['manager','chief','admin'].includes(role));
+      assert.equal(Boolean(within(nav).queryByRole('link',{name:'Almacén'})),['warehouse','chief'].includes(role));
+      if(role==='chief'){
+        window.location.hash='equipment';fireEvent(window,new window.HashChangeEvent('hashchange'));
+        await screen.findByRole('heading',{name:'Equipos'});
+        assert.equal(screen.queryByRole('button',{name:'Registrar equipo'}),null);
+        assert.equal(screen.queryByRole('button',{name:'Registrar primer equipo'}),null);
+        window.location.hash='components';fireEvent(window,new window.HashChangeEvent('hashchange'));
+        await screen.findByRole('heading',{name:'Almacén de componentes'});
+        assert.equal(screen.queryByRole('button',{name:'Registrar componente'}),null);
+        assert.equal(screen.queryByRole('button',{name:'Registrar primer componente'}),null);
+      }
       if(role!=='admin'){
         fireEvent(window,new window.HashChangeEvent('hashchange'));window.location.hash='users';fireEvent(window,new window.HashChangeEvent('hashchange'));
         await waitFor(()=>assert.equal(screen.queryByRole('heading',{name:'Tu equipo'}),null));
