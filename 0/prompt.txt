@@ -1,0 +1,9 @@
+y como trabaja entire
+
+---
+
+QUIERO VERLO TRABAJAR ENTONCES
+
+---
+
+que el jefe de taller tenga acceso a lo que tiene el jefe de inventario pero con persmisos limitados a los del jefe de inventario ya que el jefe de taller puede ver el inventario mas no agregar

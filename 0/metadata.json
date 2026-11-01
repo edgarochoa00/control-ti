@@ -1,0 +1,35 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M6APD2CRFE0Z3EEFXWT6Z6YQ",
+  "session_id": "04f16285-b270-4ada-8ee4-2948f0332795",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-01T04:38:07.929836Z",
+  "branch": "main",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "components/campus-app.js",
+    "components/campus/forms.js",
+    "lib/campus/catalog.js",
+    "tests/frontend.test.js",
+    "tests/roles-audit.test.js"
+  ],
+  "agent": "Antigravity",
+  "model": "",
+  "turn_id": "6f2b57f844be",
+  "checkpoint_transcript_start": 253,
+  "transcript_lines_at_start": 253,
+  "redaction": {
+    "replacements": 20,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 20,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
