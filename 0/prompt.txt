@@ -1,0 +1,94 @@
+Last login: Sat Oct 31 12:39:20 on ttys000
+edgarochoa@MacBook-Air-de-Edgar ~ % entire enable
+Entire is already enabled.
+Agents: Cursor
+
+To add more agents, run `entire agent add <name>`.
+
+Session checkpoints require at least one commit.
+Make sure to commit these files to your Git repo so Entire works across worktrees and clones:
+  .entire/settings.json
+  .entire/.gitignore
+✓ Committed them to main
+
+No Git remotes configured. Once you add one, checkpoints will be uploaded when you push to it.
+  They contain your agent transcripts. If that repo is public, anyone can read them.
+  Secret redaction is best effort, not bulletproof. Review with `entire checkpoint explain`.
+  To stop uploads: `entire configure --local --skip-push-sessions`
+  To use a separate private repo: `entire configure --local --checkpoint-remote github:<owner>/<repo>`
+edgarochoa@MacBook-Air-de-Edgar ~ % entire enable
+Entire is already enabled.
+Agents: Cursor
+
+To add more agents, run `entire agent add <name>`.
+
+No Git remotes configured. Once you add one, checkpoints will be uploaded when you push to it.
+  They contain your agent transcripts. If that repo is public, anyone can read them.
+  Secret redaction is best effort, not bulletproof. Review with `entire checkpoint explain`.
+  To stop uploads: `entire configure --local --skip-push-sessions`
+  To use a separate private repo: `entire configure --local --checkpoint-remote github:<owner>/<repo>`
+edgarochoa@MacBook-Air-de-Edgar ~ % entire enable
+Entire is already enabled.
+Agents: Cursor
+
+To add more agents, run `entire agent add <name>`.
+
+No Git remotes configured. Once you add one, checkpoints will be uploaded when you push to it.
+  They contain your agent transcripts. If that repo is public, anyone can read them.
+  Secret redaction is best effort, not bulletproof. Review with `entire checkpoint explain`.
+  To stop uploads: `entire configure --local --skip-push-sessions`
+  To use a separate private repo: `entire configure --local --checkpoint-remote github:<owner>/<repo>`
+edgarochoa@MacBook-Air-de-Edgar ~ %  no funciona
+
+---
+
+hazlo tu te doy permiso
+
+---
+
+pero como se usa ?
+
+---
+
+no se usalo pero quiero que me des un ejemplo real tu usandolo como prueba y dejalo listo para ecribir un msj en su chat
+
+---
+
+ok haz el ejemplo
+
+---
+
+que no se como usarlo entiende no se
+
+---
+
+dime que modelos tengo disponinle con entire
+
+---
+
+pero tengo 100 dolares en entire como los uso ?
+
+---
+
+Install the CLI
+Done
+Install Entire in your terminal.
+
+curl -fsSL https://entire.com/install.sh | bash
+Log in
+Done
+Link the CLI to your Entire account.
+
+entire login
+3
+Enable checkpoints
+From any Git repository, enable Entire so every push can publish checkpoints.
+
+entire enable
+4
+Code and push
+Work with your coding agents as usual. When you push, Entire links captured sessions to your commits and your first checkpoint will appear here.
+
+---
+
+sigue igual nada
