@@ -16,17 +16,18 @@ Este documento está dirigido a la persona responsable del proyecto y al jefe de
 
 Una acción depende de la cuenta activa, sus permisos, el área del registro y su relación con la incidencia. El nombre del perfil establece permisos iniciales; administración puede conceder permisos adicionales de forma explícita. Por ejemplo, un solicitante con una concesión expresa de gestión puede clasificar reportes de su área. Esa decisión queda registrada. La calificación es la excepción: exige simultáneamente perfil de jefe de taller, permiso tickets.grade, alcance sobre el área y ausencia de participación técnica en la visita evaluada.
 
-| Facultad predeterminada | Admin | Solicitante | Técnico | Encargado | Jefe de taller |
-| --- | --- | --- | --- | --- | --- |
-| Registrar fallas | Sí | Sí | Sí | Sí | Sí |
-| Consultar inventario de su alcance | Sí | No | Sí | Sí | Sí |
-| Editar inventario | Sí | No | No | No | No |
-| Clasificar y asignar | Sí | No | No | Sí | Sí |
-| Atender como persona asignada | Sí | No | Sí | No | No |
-| Consultar analíticas visibles | Sí | No | No | Sí | Sí |
-| Asignar nota de atención | No | No | No | No | Sí |
-| Gestionar cuentas e invitaciones | Sí | No | No | No | No |
-| Configurar catálogo y soporte | Sí | No | No | No | No |
+| Facultad predeterminada | Admin | Solicitante | Técnico | Encargado | Almacén | Jefe de taller |
+| --- | --- | --- | --- | --- | --- | --- |
+| Registrar fallas | Sí | Sí | No | Sí | No | Sí |
+| Consultar inventario y almacén de su alcance | Sí | No | Sí | Sí | Sí | Sí |
+| Editar inventario de equipos | Sí | No | No | No | No | No |
+| Registrar y editar componentes de almacén | No | No | No | No | Sí | No |
+| Clasificar y asignar | Sí | No | No | Sí | No | Sí |
+| Atender como persona asignada | No | No | Sí | No | No | No |
+| Consultar analíticas visibles | Sí | No | No | Sí | No | Sí |
+| Asignar nota de atención y decidir RFC | No | No | No | No | No | Sí |
+| Gestionar cuentas e invitaciones | Sí | No | No | No | No | No |
+| Configurar catálogo y soporte | Sí | No | No | No | No | No |
 
 La matriz representa los valores predeterminados. En los permisos ordinarios, el administrador tiene una excepción de acceso general y alcance global. Puede ejecutar trabajo técnico si se asigna expresamente; la selección automática solo considera administradores que tengan información de perfil técnico. Esta posibilidad no le concede la nota del taller. UI01 comprueba que el administrador no tiene la sección Calificaciones y sí conserva Personas y permisos.
 
