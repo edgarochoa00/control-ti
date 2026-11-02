@@ -76,7 +76,9 @@ test('hoja de trabajo, archivo del catálogo, liberación y calificación indepe
   assert.throws(() => act('local-technician', 'tickets', ticket.id, { action: 'resolve', diagnosis: 'Fuente', resolution: 'Cambio' }), /comprobaciones/);
   act('local-technician', 'tickets', ticket.id, { ...sheet, checks: [{ label: sheet.checks[0].label, done: true }] });
   act('local-admin', 'services', 'power-supply', { name: 'Cambio de fuente actualizado', durationMinutes: 90, active: false });
-  const resolved = act('local-technician', 'tickets', ticket.id, { action: 'resolve', diagnosis: 'Fuente dañada', resolution: 'Fuente sustituida', serviceId: 'power-supply' });
+  const resolved = act('local-technician', 'tickets', ticket.id, { action: 'resolve', diagnosis: 'Falla en la fuente de alimentación', resolution: 'Fuente sustituida', serviceId: 'power-supply' });
+  assert.equal(resolved.worksheet.diagnosis, 'Fuente dañada');
+  assert.equal(resolved.diagnosis, 'Falla en la fuente de alimentación');
   assert.equal(resolved.service.name, 'Cambio de fuente de poder'); assert.equal(resolved.service.durationMinutes, 60);
   assert.throws(() => act('local-requester', 'tickets', ticket.id, { action: 'evaluate', survey, comment: 'Bien' }), e => e.status === 409);
   assert.throws(() => act('local-admin', 'tickets', ticket.id, { action: 'release', comment: 'Funciona' }), e => e.status === 403);
