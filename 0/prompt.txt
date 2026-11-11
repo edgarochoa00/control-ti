@@ -1,0 +1,61 @@
+Estás trabajando en el proyecto "proyecto" ubicado en la carpeta: /Users/edgarochoa/Documents/proyecto.
+Descripción del proyecto: # Control TI Inventario y seguimiento de soporte, sin fijar el tipo de organización. Next.js App Router, React, Radix Themes, Inter y Firebase. ## Desarrollo npm install npm run dev La configuración local usa `CAMPUS_LOCAL_MODE=true` en `.env.local`. La vista de desarrollo tiene una identidad administrativa fija seleccionada por el servidor; no hay selector de perfiles ni inicio de sesión real en este modo. Se deshabilita en producción. El servidor escucha en `127.0.0.1`. El inventario, las áreas y las solicitudes empiezan vacíos. Hay tres perfiles ficticios de desarrollo, identificados como p
+Stack detectado: Next.js 16.3.5 · Firebase
+
+=== RADIOGRAFÍA ACTUAL DEL PROYECTO ===
+Estructura en la raíz de la carpeta (/Users/edgarochoa/Documents/proyecto):
+.agents/, .cursor/, .entire/, .env.example, .env.local, .env.vercel.pulled, .env.vercel.tmp, .firebase/, .firebaserc, .gitignore, .kiro/, AGENTS.md, CLAUDE.md, GEMINI.md, README.md, app/, components/, data/, docs/, firebase-debug.log, firebase.json, firestore.rules, image.png, lib/, next.config.mjs, output/, package-lock.json, package.json, public/, scripts/, tests/, tmp/
+
+package.json: nombre="campus-ti"
+Dependencias principales: @fontsource-variable/inter, @radix-ui/themes, firebase, firebase-admin, lucide-react, next, react, react-dom
+Scripts: dev: next dev --hostname 127.0.0.1 --webpack | build: next build --webpack | start: next start --hostname 127.0.0.1 | test: node --test tests/*.test.js | admin:bootstrap: node scripts/bootstrap-admin.mjs
+
+Extracto de README.md:
+# Control TI
+
+Inventario y seguimiento de soporte, sin fijar el tipo de organización. Next.js App Router, React, Radix Themes, Inter y Firebase.
+
+## Desarrollo
+
+```sh
+npm install
+npm run dev
+```
+
+La configuración local usa `CAMPUS_LOCAL_MODE=true` en `.env.local`. La vista de desarrollo tiene una identidad administrativa fija seleccionada por el servidor; no hay selector de perfiles ni inicio de sesión real en este modo. Se deshabilita en producción. El servidor escucha en `127.0.0.1`.
+
+El inventario, las áreas y las solicitudes empiezan vacíos. Hay tres perfiles ficticios de desarrollo, identificados como pruebas. Las escrituras locales usan `data/campus-v2.json`; no se migran los datos anteriores de `data/campus.json` ni los del reporte de referencia. Las pruebas usan carpetas temporales separadas.
+
+## Interfaz y alcance
+
+- Header con navegación horizontal, búsqueda de equipos por nombre, identificador o ubicación, y solicitudes por título o folio. Los resultados abren la ficha dentro de la aplicación.
+- Dashboard operativo, inventario en tarjetas o tabla, solicitudes y seguimiento, áreas, personas y permisos, notificaciones.
+- Roles y permisos asignados por administración a cada cuenta, con alcance por área. Cada perfil tiene un conjunto fijo de acciones posibles (`roleCapabilities` en `lib/campus/catalog.js`): el técnico atiende pero no reporta ni asigna; solo el jefe de taller califica; administración gestiona pero no atiende trabajos. Un permiso guardado fuera de su perfil se ignora. Nadie puede atender una falla que reportó.
+- Captura guiada de equipos y características por tipo, con software instalado, versiones y configuración de trabajo para computadoras, laptops y servidores; formularios de reporte, asignación, programación, atención, espera, resolución, devo
+…
+=======================================
+
+=== PETICIÓN O PREGUNTA DEL USUARIO ===
+soy jefe de taller pero se esta solicitando un RFC el jefe de taller es el que tiene que llevar dicha aceptaci…
+soy jefe de taller pero se esta solicitando un RFC el jefe de taller es el que tiene que llevar dicha aceptacion pero no se que pasa que no deja hacerlo necesito que arregles eso y despliejes a produccion
+=======================================
+
+=== NIVEL DE ESFUERZO / PROFUNDIDAD DE RAZONAMIENTO: ALTO ===
+Mayor razonamiento paso a paso. Aplica este nivel de análisis y rigor en tu respuesta y tus cambios.
+=======================================================================
+
+=== ARCHIVOS ADJUNTOS POR EL USUARIO ===
+El usuario adjuntó estos archivos para darte contexto. Ábrelos y revísalos ANTES de responder; las imágenes suelen ser capturas de pantalla de lo que está viendo (ábrelas con tu herramienta para ver archivos o imágenes).
+- Captura de pantalla 2026-11-11 a la(s) 8.26.02_a.m..png (imagen, 420 KB): /Users/edgarochoa/Documents/proyecto/.refugio/adjuntos/d78c712d-Captura de pantalla 2026-11-11 a la(s) 8.26.02_a.m..png
+No modifiques ni borres estos archivos.
+=======================================
+
+
+INSTRUCCIONES IMPORTANTES:
+1. Si el usuario está haciendo una pregunta, consulta o tiene dudas sobre el proyecto (por ejemplo: «¿de qué trata este proyecto?», «¿qué hay en este proyecto?», «¿qué podemos hacer?», «¿cómo funciona X?»):
+   - Respóndele directamente en español de forma clara, completa y útil.
+   - Si la radiografía de arriba ya contiene la información necesaria, responde de inmediato SIN ejecutar comandos innecesarios (así ahorras tokens y tiempo). Solo inspecciona archivos adicionales si la pregunta requiere ver código específico.
+   - NUNCA digas que «la petición está incompleta» ni pidas que te especifique una tarea cuando te esté haciendo una pregunta abierta: explora o usa la radiografía del proyecto para explicarle qué tiene el proyecto y proponerle ideas concretas.
+2. Si el usuario te pide crear, modificar, corregir o implementar algo en el proyecto:
+   - Realiza los cambios directamente en los archivos del proyecto y ejecuta los comandos necesarios.
+   - No edites `.refugio/contexto.md` ni `.refugio/bitacora.md`.
