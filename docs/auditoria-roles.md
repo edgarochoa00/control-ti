@@ -14,12 +14,13 @@ Este documento está dirigido a la persona responsable del proyecto y al jefe de
 
 ## 2 Modelo de autorización y matriz de perfiles
 
-Una acción depende de la cuenta activa, sus permisos, el área del registro y su relación con la incidencia. El nombre del perfil establece permisos iniciales; administración puede conceder permisos adicionales de forma explícita. Por ejemplo, un solicitante con una concesión expresa de gestión puede clasificar reportes de su área. Esa decisión queda registrada. La calificación es la excepción: exige simultáneamente perfil de jefe de taller, permiso tickets.grade, alcance sobre el área y ausencia de participación técnica en la visita evaluada.
+Una acción depende de la cuenta activa, sus permisos, el área del registro y su relación con la incidencia. Cada perfil establece los permisos iniciales y un conjunto máximo de capacidades (`roleCapabilities`). Administración puede modificar permisos dentro de ese conjunto; cualquier permiso guardado fuera del perfil se ignora. Un solicitante no puede recibir facultades de gestión por una concesión adicional. La calificación es la excepción: exige simultáneamente perfil de jefe de taller, permiso tickets.grade, alcance sobre el área y ausencia de participación técnica en la visita evaluada.
 
 | Facultad predeterminada | Admin | Solicitante | Técnico | Encargado | Almacén | Jefe de taller |
 | --- | --- | --- | --- | --- | --- | --- |
 | Registrar fallas | Sí | Sí | No | Sí | No | Sí |
-| Consultar inventario y almacén de su alcance | Sí | No | Sí | Sí | Sí | Sí |
+| Consultar inventario de equipos de su alcance | Sí | No | Sí | Sí | No | Sí |
+| Consultar componentes de almacén de su alcance | Sí | No | Sí | Sí | Sí | Sí |
 | Editar inventario de equipos | Sí | No | No | No | No | No |
 | Registrar y editar componentes de almacén | No | No | No | No | Sí | No |
 | Clasificar y asignar | Sí | No | No | Sí | No | Sí |
@@ -29,7 +30,9 @@ Una acción depende de la cuenta activa, sus permisos, el área del registro y s
 | Gestionar cuentas e invitaciones | Sí | No | No | No | No | No |
 | Configurar catálogo y soporte | Sí | No | No | No | No | No |
 
-La matriz representa los valores predeterminados. En los permisos ordinarios, el administrador tiene una excepción de acceso general y alcance global. Puede ejecutar trabajo técnico si se asigna expresamente; la selección automática solo considera administradores que tengan información de perfil técnico. Esta posibilidad no le concede la nota del taller. UI01 comprueba que el administrador no tiene la sección Calificaciones y sí conserva Personas y permisos.
+Al 11 de noviembre de 2026, almacén dispone de inventario de componentes, estadísticas, ubicaciones y seguimiento de RFC; no tiene Dashboard, Equipos ni Catálogos. El jefe de taller revisa y decide los cambios en «Cambios RFC».
+
+La matriz representa los valores predeterminados. En los permisos ordinarios, el administrador tiene una excepción de acceso general y alcance global. Su perfil no permite atender trabajos técnicos ni asignar la nota del taller. UI01 comprueba que el administrador no tiene la sección Calificaciones y sí conserva Personas y permisos.
 
 Validar una reparación no aparece como facultad general en la matriz porque depende de quién creó el reporte. Cualquier perfil puede ser solicitante de una incidencia propia. En ese caso, solo esa cuenta confirma, devuelve y responde la encuesta de su reporte. Un jefe que reporta una falla también actúa como solicitante para ese expediente, sin poder responder por otras personas.
 

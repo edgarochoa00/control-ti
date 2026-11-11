@@ -6,7 +6,7 @@ import { canCoordinateAsResponsible, canCoordinateAsTechnician, planningStates, 
 import { Tabs, Avatar, Progress } from '@radix-ui/themes';
 import { ArrowRight, ArrowUpRight, Plus, Monitor, ClipboardList, Wrench, Building2, Users, CalendarDays, Clock3, CheckCircle2, Star, Search, LayoutGrid, List, Columns3, Filter, X, ChevronLeft, ChevronRight, MapPin, SlidersHorizontal, ShieldCheck, Bell, History, CircleDot, Laptop, Printer, Network, MessageSquare, CheckCheck, Package } from 'lucide-react';
 import { networkTypes, reviewStatus } from '../../lib/campus/inventory.js';
-import { types, equipmentStates, componentStates, ticketStates, priorities, roles, permissionLabels, has, inArea, isPending, isAwaitingRequester, isAwaitingReview, isSupportStaff, canGradeEvaluation, allowedPermission } from '../../lib/campus/catalog.js';
+import { types, equipmentStates, componentStates, ticketStates, priorities, roles, permissionLabels, has, inArea, isPending, isAwaitingRequester, isAwaitingReview, isSupportStaff, canGradeEvaluation, allowedPermission, canDecideRfc } from '../../lib/campus/catalog.js';
 import { Button, IconButton, Badge, SearchBox, ViewSwitch, Empty, DeviceArt, EquipmentScene, EventList, fmt, normalized, areaName } from './ui.js';
 import { visitLabel } from './ticket-detail.js';
 
@@ -15,7 +15,7 @@ const effectivePermissions = person => (person.permissions || []).filter(p => al
 // What the person on screen has to do next with a request, if anything.
 export function nextStep(db, ticket) {
   const me = db.me, visit = ticket.assigneeId && planningStates.includes(ticket.status) ? visitState(db, ticket) : null;
-  if (me.role === 'chief' && has(me, 'tickets.grade') && inArea(me, ticket.areaId) && ticket.rfc?.status === 'Pendiente de autorización') return 'Decide el RFC';
+  if (canDecideRfc(me, ticket) && ticket.rfc?.status === 'Pendiente de autorización') return 'Decide el RFC';
   if (visit?.status === 'proposed' && !visit.expired && visit.counterpart?.id === me.id) return 'Confirma la visita';
   if (ticket.requesterId === me.id && ticket.status === 'Pendiente de validación') return 'Confirma la reparación';
   if (ticket.requesterId === me.id && ticket.status === 'Pendiente de evaluación') return 'Responde la encuesta';
@@ -90,9 +90,11 @@ export function Notifications({db,onOpen,onReadAll}) {
 }
 
 export function Components({db,openForm}) {
-  const [query,setQuery]=useState(''),[status,setStatus]=useState('');
+  const [query,setQuery]=useState(''),[status,setStatus]=useState(''),[category,setCategory]=useState(''),[area,setArea]=useState(''),[sort,setSort]=useState('recent'),[page,setPage]=useState(1);
+  useEffect(()=>setPage(1),[query,status,category,area,sort]);
   const list=db.components||[];
-  const rows=list.filter(c=>(!status||c.status===status)&&normalized(`${c.code} ${c.name} ${c.category} ${c.brand} ${c.model} ${c.serial} ${c.location} ${areaName(db,c.areaId)}`).includes(normalized(query))).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+  const rows=list.filter(c=>(!status||c.status===status)&&(!category||c.category===category)&&(!area||(area==='general'?!c.areaId:c.areaId===area))&&normalized(`${c.code} ${c.name} ${c.category} ${c.brand} ${c.model} ${c.serial} ${c.location} ${areaName(db,c.areaId)}`).includes(normalized(query))).sort((a,b)=>sort==='location'?(a.location||'').localeCompare(b.location||'','es',{numeric:true}):sort==='name'?a.name.localeCompare(b.name,'es'):(b.createdAt||'').localeCompare(a.createdAt||''));
+  const count=Math.max(1,Math.ceil(rows.length/25)),current=Math.min(page,count),shown=rows.slice((current-1)*25,current*25);
   return <>
     <div className="inventory-summary">
       <span><strong>{list.length}</strong> componentes registrados</span>
@@ -102,7 +104,7 @@ export function Components({db,openForm}) {
       <span><i className="dot blue"/>{list.filter(c=>c.status==='Reemplazado').length} reemplazados</span>
     </div>
     <div className="collection-controls">
-      <SearchBox value={query} onChange={setQuery} placeholder="Buscar por folio, nombre, categoría o serie…"/>
+      <SearchBox value={query} onChange={setQuery} placeholder="Buscar por folio, nombre, categoría, ubicación o serie…"/>
       <div>
         <select className="filter-select" aria-label="Filtrar componentes por estado" value={status} onChange={e=>setStatus(e.target.value)}>
           <option value="">Todos los estados</option>
@@ -110,7 +112,9 @@ export function Components({db,openForm}) {
         </select>
       </div>
     </div>
-    {!list.length?<section className="surface"><Empty icon={Package} title="Almacén de componentes vacío" text="El encargado de almacén registra cada componente con su propio folio único para reposiciones mediante RFC.">{has(db.me,'components.write')&&<Button icon={Plus} onClick={()=>openForm('components')}>Registrar primer componente</Button>}</Empty></section>:!rows.length?<section className="surface"><Empty icon={Search} title="Sin coincidencias" text="Prueba con otro folio o estado."/></section>:<section className="surface"><div className="table-scroll"><table><thead><tr><th>Folio / Componente</th><th>Categoría / Serie</th><th>Área / Ubicación</th><th>Estado</th><th>RFC asociado</th><th/></tr></thead><tbody>{rows.map(c=><tr key={c.id}><td><strong>{c.code}</strong><small>{c.name}</small></td><td>{c.category}<small>{[c.brand,c.model,c.serial].filter(Boolean).join(' · ')||'Sin serie'}</small></td><td>{areaName(db,c.areaId)}<small>{c.location||'Almacén'}</small></td><td><Badge value={c.status}/></td><td>{c.usedInRfcCode||'—'}</td><td>{has(db.me,'components.write')&&<IconButton label={`Editar ${c.code}`} onClick={()=>openForm('components',c)}><SlidersHorizontal size={18}/></IconButton>}</td></tr>)}</tbody></table></div></section>}
+    <div className="warehouse-filters"><FieldFilter label="Categoría de componente" value={category} onChange={setCategory} options={[...new Set(list.map(c=>c.category).filter(Boolean))].sort()}/><FieldFilter label="Área de almacén" value={area} onChange={setArea} options={[{value:'general',label:'Almacén general'},...db.areas.map(a=>({value:a.id,label:a.name}))]}/><label>Ordenar<select aria-label="Ordenar componentes" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Más recientes</option><option value="location">Ubicación</option><option value="name">Nombre</option></select></label><Button variant="ghost" onClick={()=>{setQuery('');setStatus('');setCategory('');setArea('');}}>Limpiar filtros</Button></div>
+    {!list.length?<section className="surface"><Empty icon={Package} title="Almacén de componentes vacío" text="El encargado de almacén registra cada componente con su propio folio único para reposiciones mediante RFC.">{has(db.me,'components.write')&&<Button icon={Plus} onClick={()=>openForm('components')}>Registrar primer componente</Button>}</Empty></section>:!rows.length?<section className="surface"><Empty icon={Search} title="Sin coincidencias" text="Prueba con otro folio o estado."/></section>:<section className="surface"><div className="table-scroll"><table><thead><tr><th>Folio / Componente</th><th>Categoría / Serie</th><th>Área / Ubicación</th><th>Estado</th><th>RFC asociado</th><th/></tr></thead><tbody>{shown.map(c=><tr key={c.id}><td><strong>{c.code}</strong><small>{c.name}</small></td><td>{c.category}<small>{[c.brand,c.model,c.serial].filter(Boolean).join(' · ')||'Sin serie'}</small></td><td>{c.areaId?areaName(db,c.areaId):'Almacén general'}<small>{c.location||'Sin ubicación asignada'}</small></td><td><Badge value={c.status}/></td><td>{c.usedInRfcCode||'—'}</td><td>{has(db.me,'components.write')&&<IconButton label={`Editar ${c.code}`} onClick={()=>openForm('components',c)}><SlidersHorizontal size={18}/></IconButton>}</td></tr>)}</tbody></table></div></section>}
+  {rows.length>0&&<div className="pagination"><span>{(current-1)*25+1}–{Math.min(current*25,rows.length)} de {rows.length} componentes</span><div><IconButton label="Página anterior" disabled={current===1} onClick={()=>setPage(current-1)}><ChevronLeft size={17}/></IconButton><span>{current} / {count}</span><IconButton label="Página siguiente" disabled={current===count} onClick={()=>setPage(current+1)}><ChevronRight size={17}/></IconButton></div></div>}
   </>;
 }
 
