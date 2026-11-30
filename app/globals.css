@@ -407,6 +407,14 @@ html,body{background:var(--bg);color:var(--text)}
 .deadline-alerts { padding: 16px 20px; margin-bottom: 22px; border-color: var(--red-6); }
 .deadline-alerts > strong { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .deadline-alerts > div { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.deadline-alerts .action-button {
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
 .ticket-facts .sla-summary > strong { display: flex; color: var(--text); }
 .sla-summary + div { margin-top: 25px; }
 .sla-text-overdue { color: var(--red-11); font-weight: 600; }

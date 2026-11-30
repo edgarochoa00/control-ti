@@ -124,7 +124,11 @@ export function TicketDetail({ ticket: t, db, save, onClose, initialTab = 'detai
     setBusy(true); setError('');
     try {
       const payload = { action: command, ...input };
-      if (command === 'assign' || command === 'propose-time') payload.scheduledAt = new Date(payload.scheduledAt).toISOString();
+      if (command === 'assign' || command === 'propose-time') {
+        const scheduledAt = new Date(payload.scheduledAt);
+        if (!Number.isFinite(scheduledAt.getTime())) throw new Error('Selecciona una fecha y hora válidas.');
+        payload.scheduledAt = scheduledAt.toISOString();
+      }
       const result = await save('tickets', payload, t.id);
       if (command === 'release' && result.status === 'Pendiente de evaluación') { setAction('evaluate'); setValues({ comment: '', survey: emptyFeedback() }); }
       else {
