@@ -76,7 +76,9 @@ test('hoja de trabajo, archivo del catálogo, liberación y calificación indepe
   assert.throws(() => act('local-technician', 'tickets', ticket.id, { action: 'resolve', diagnosis: 'Fuente', resolution: 'Cambio' }), /comprobaciones/);
   act('local-technician', 'tickets', ticket.id, { ...sheet, checks: [{ label: sheet.checks[0].label, done: true }] });
   act('local-admin', 'services', 'power-supply', { name: 'Cambio de fuente actualizado', durationMinutes: 90, active: false });
-  const resolved = act('local-technician', 'tickets', ticket.id, { action: 'resolve', diagnosis: 'Fuente dañada', resolution: 'Fuente sustituida', serviceId: 'power-supply' });
+  const resolved = act('local-technician', 'tickets', ticket.id, { action: 'resolve', diagnosis: 'Falla en la fuente de alimentación', resolution: 'Fuente sustituida', serviceId: 'power-supply' });
+  assert.equal(resolved.worksheet.diagnosis, 'Fuente dañada');
+  assert.equal(resolved.diagnosis, 'Falla en la fuente de alimentación');
   assert.equal(resolved.service.name, 'Cambio de fuente de poder'); assert.equal(resolved.service.durationMinutes, 60);
   assert.throws(() => act('local-requester', 'tickets', ticket.id, { action: 'evaluate', survey, comment: 'Bien' }), e => e.status === 409);
   assert.throws(() => act('local-admin', 'tickets', ticket.id, { action: 'release', comment: 'Funciona' }), e => e.status === 403);
@@ -287,4 +289,29 @@ test('almacén registra componentes con folio y al reponer por RFC decide el jef
   assert.equal(techActivity.released, 0);
   assert.equal(techActivity.graded, 0);
   assert.equal(techActivity.unfinished, 1);
+});
+
+test('RFC rechaza componentes de otra área y protege la reserva antes de decidir', () => {
+  const {db, act, area, report, assign} = setup();
+  act('local-admin','users',null,{uid:'warehouse',email:'warehouse@example.com',name:'Almacén',role:'warehouse',active:true,scope:'all'});
+  const otherArea=act('local-admin','areas',null,{name:'Otra área',building:'B'});
+  const foreign=act('warehouse','components',null,{name:'Pieza ajena',areaId:otherArea.id});
+  const component=act('warehouse','components',null,{name:'Pieza del taller',areaId:area.id});
+  const ticket=report();assign(ticket);
+  act('local-technician','tickets',ticket.id,{action:'start',presenceNote:'Confirmación presencial'});
+  assert.throws(()=>act('local-technician','tickets',ticket.id,{action:'request-rfc',componentId:foreign.id,reason:'Reposición'}),e=>e.status===403);
+  assert.equal(db.components.find(c=>c.id===foreign.id).status,'Disponible');
+  act('local-technician','tickets',ticket.id,{action:'request-rfc',componentId:component.id,reason:'Reposición'});
+  assert.throws(()=>act('warehouse','components',component.id,{areaId:otherArea.id}),e=>e.status===409);
+  const reserved=db.components.find(c=>c.id===component.id);
+  reserved.usedInRfcCode='RFC-ajeno';
+  assert.throws(()=>act('local-chief','tickets',ticket.id,{action:'authorize-rfc',comment:'Autorizado'}),e=>e.status===409);
+  assert.equal(db.tickets.find(t=>t.id===ticket.id).rfc.status,'Pendiente de autorización');
+  reserved.usedInRfcCode=db.tickets.find(t=>t.id===ticket.id).rfc.code;
+  reserved.areaId=otherArea.id;
+  assert.throws(()=>act('local-chief','tickets',ticket.id,{action:'authorize-rfc',comment:'Autorizado'}),e=>e.status===403);
+  reserved.areaId=area.id;
+  const result=act('local-chief','tickets',ticket.id,{action:'reject-rfc',comment:'No corresponde la pieza'});
+  assert.equal(result.rfc.status,'Rechazado');
+  assert.equal(reserved.status,'Disponible');
 });

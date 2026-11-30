@@ -230,3 +230,27 @@ test('RA29 devolución tras suspensión conserva historia y permite asignar a ot
   assert.equal(assigned.assigneeId,'tech-2');assert.equal(assigned.workLogs[0].technicianId,'tech-a');
   rejects(()=>visibleDatabase(db,'tech-a','local'),403);
 });
+test('RA30 jefe de taller tiene acceso de lectura a inventario y almacén como encargado de inventario, pero no puede agregar ni editar',()=>{
+  const {db,act,a,add,equip}=fixture();
+  add('warehouse-a','warehouse',[a.id]);
+  const comp=act('warehouse-a','components',null,{name:'Disco SSD NVMe 1TB',category:'Hardware',areaId:a.id,location:'Estante C1',cost:1800,supplier:'Mayorista TI'});
+  // El jefe de taller ve tanto equipos como componentes de almacén en su área (sin costos ni proveedor).
+  const chiefView=visibleDatabase(db,'chief-a','local');
+  assert.equal(chiefView.equipment.length,1);
+  assert.equal(chiefView.equipment[0].id,equip.id);
+  assert.equal(chiefView.equipment[0].cost,undefined);
+  assert.equal(chiefView.components.length,1);
+  assert.equal(chiefView.components[0].id,comp.id);
+  assert.equal(chiefView.components[0].cost,undefined);
+  assert.equal(chiefView.components[0].supplier,undefined);
+  // El jefe de taller no puede agregar ni editar equipos ni componentes, ni recibir esos permisos.
+  rejects(()=>act('local-admin','users','chief-a',{permissions:[...defaults.chief,'inventory.write']}),422);
+  rejects(()=>act('local-admin','users','chief-a',{permissions:[...defaults.chief,'components.write']}),422);
+  db.users.find(u=>u.id==='chief-a').permissions.push('inventory.write','components.write');
+  assert.equal(has(db.users.find(u=>u.id==='chief-a'),'inventory.write'),false);
+  assert.equal(has(db.users.find(u=>u.id==='chief-a'),'components.write'),false);
+  rejects(()=>act('chief-a','equipment',null,{name:'Nuevo equipo',inventory:'CH-01',type:'Laptop',areaId:a.id,location:'Mesa 1'}),403);
+  rejects(()=>act('chief-a','equipment',equip.id,{name:'Editado por jefe'}),403);
+  rejects(()=>act('chief-a','components',null,{name:'Componente por jefe',category:'Hardware',areaId:a.id}),403);
+  rejects(()=>act('chief-a','components',comp.id,{name:'Componente editado por jefe'}),403);
+});

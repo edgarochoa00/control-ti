@@ -278,7 +278,7 @@ test('roles UI01 navegación y rutas manuales respetan cada perfil',async()=>{
   const {emptyDatabase,mutateDatabase,visibleDatabase}=await import('../lib/campus/domain.js');
   const previousFetch=globalThis.fetch;
   try {
-    for(const role of ['requester','technician','manager','chief','admin']){
+    for(const role of ['requester','technician','warehouse','manager','chief','admin','problem_manager']){
       cleanup();window.location.hash='';const db=emptyDatabase(true);
       const a=mutateDatabase(db,'local-admin','areas',null,{name:'Área UI roles',building:'A'});
       const profile=role==='admin'?db.users[0]:mutateDatabase(db,'local-admin','users',null,{uid:`ui-${role}`,name:`Persona ${role}`,email:`${role}@example.com`,role,active:true,scope:'areas',areaIds:[a.id]});
@@ -290,6 +290,33 @@ test('roles UI01 navegación y rutas manuales respetan cada perfil',async()=>{
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Calificaciones'})),role==='chief');
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Tareas asignadas'})),role==='technician');
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Analíticas'})),['manager','chief','admin'].includes(role));
+      assert.equal(Boolean(within(nav).queryByRole('link',{name:'Almacén'})),['warehouse','chief'].includes(role));
+      assert.equal(Boolean(within(nav).queryByRole('link',{name:'Problemas'})),role==='problem_manager');
+      assert.equal(Boolean(within(nav).queryByRole('link',{name:'Errores conocidos'})),['admin','chief','manager','technician'].includes(role));
+      if(role==='problem_manager'){
+        await screen.findByRole('heading',{name:'Gestión de problemas'});
+        assert.ok(screen.getByRole('button',{name:'Investigar problema'}));
+        assert.equal(within(nav).queryByRole('link',{name:'Solicitudes'}),null);
+      }
+      if(role==='warehouse'){
+        assert.equal(within(nav).queryByRole('link',{name:'Dashboard'}),null);
+        assert.equal(within(nav).queryByRole('link',{name:'Equipos'}),null);
+        assert.equal(within(nav).queryByRole('link',{name:'Catálogos'}),null);
+        await screen.findByRole('heading',{name:'Almacén de componentes'});
+        await userEvent.setup({document}).click(within(nav).getByRole('link',{name:'Estadísticas'}));
+        await screen.findByRole('heading',{name:'Estadísticas de almacén'});
+        for(const blocked of ['dashboard','equipment','catalogs']){window.location.hash=blocked;fireEvent(window,new window.HashChangeEvent('hashchange'));await screen.findByRole('heading',{name:'Almacén de componentes'});}
+      }
+      if(role==='chief'){
+        window.location.hash='equipment';fireEvent(window,new window.HashChangeEvent('hashchange'));
+        await screen.findByRole('heading',{name:'Equipos'});
+        assert.equal(screen.queryByRole('button',{name:'Registrar equipo'}),null);
+        assert.equal(screen.queryByRole('button',{name:'Registrar primer equipo'}),null);
+        window.location.hash='components';fireEvent(window,new window.HashChangeEvent('hashchange'));
+        await screen.findByRole('heading',{name:'Almacén de componentes'});
+        assert.equal(screen.queryByRole('button',{name:'Registrar componente'}),null);
+        assert.equal(screen.queryByRole('button',{name:'Registrar primer componente'}),null);
+      }
       if(role!=='admin'){
         fireEvent(window,new window.HashChangeEvent('hashchange'));window.location.hash='users';fireEvent(window,new window.HashChangeEvent('hashchange'));
         await waitFor(()=>assert.equal(screen.queryByRole('heading',{name:'Tu equipo'}),null));
@@ -429,4 +456,48 @@ test('reportes por etapas: conteos, departamento, técnico y calificaciones abre
   await user.click(reports.getByRole('radio',{name:'Avances del periodo'}));
   await user.selectOptions(reports.getByLabelText('Etapa del reporte'),'released');
   assert.ok(reports.getByText('Reporte calificado UI'));assert.equal(reports.queryByText('Reporte enviado UI'),null);cleanup();
+});
+
+test('jefe decide RFC desde la lista con botones visibles al inicio de la ficha', {timeout:30000},async()=>{
+  cleanup();
+  const {emptyDatabase,mutateDatabase,visibleDatabase}=await import('../lib/campus/domain.js');
+  const oldFetch=globalThis.fetch,user=userEvent.setup({document});
+  try {
+    for(const decision of ['Autorizar RFC','Rechazar RFC']){
+      cleanup();window.location.hash='';
+      const db=emptyDatabase(true),act=(uid,resource,id,input)=>mutateDatabase(db,uid,resource,id,input,'2026-11-11T18:00:00Z');
+      act('local-admin','users',null,{uid:'chief',name:'Jefe',email:'chief@example.com',role:'chief',active:true,scope:'all'});
+      act('local-admin','users',null,{uid:'warehouse',name:'Almacén',email:'warehouse@example.com',role:'warehouse',active:true,scope:'all'});
+      const area=act('local-admin','areas',null,{name:'Área RFC',building:'A'});
+      const component=act('warehouse','components',null,{name:'Fuente de prueba',areaId:area.id,location:'A · E02 · N03'});
+      const ticket=act('local-requester','tickets',null,{title:'Falla con cambio de pieza',description:'No enciende',areaId:area.id,location:'Sala A'});
+      act('chief','tickets',ticket.id,{action:'assign',assigneeId:'local-technician',scheduledAt:'2026-11-11T19:00:00Z',estimatedMinutes:60,category:'Hardware',priority:'Media'});
+      act('local-technician','tickets',ticket.id,{action:'start',presenceNote:'Confirmado presencialmente'});
+      act('local-technician','tickets',ticket.id,{action:'request-rfc',componentId:component.id,reason:'Fuente dañada',diagnosis:'Sin voltaje'});
+      globalThis.fetch=async(url,options={})=>{
+        const parsed=new URL(url,'http://localhost');
+        if(parsed.pathname==='/api/config')return Response.json({mode:'local'});
+        if(options.method==='PATCH'){
+          const [,,resource,id]=parsed.pathname.split('/');
+          const data=act('chief',resource,id,JSON.parse(options.body));
+          return Response.json({data,snapshot:visibleDatabase(db,'chief','local')});
+        }
+        return Response.json(visibleDatabase(db,'chief','local'));
+      };
+      render(React.createElement(Theme,null,React.createElement(CampusApp)));
+      const nav=await screen.findByRole('navigation',{name:'Navegación principal'});
+      await user.click(within(nav).getByRole('link',{name:/Cambios RFC/}));
+      await user.click(await screen.findByRole('button',{name:'Revisar y decidir RFC'}));
+      const modal=screen.getByRole('dialog'),card=within(modal).getByRole('region',{name:'Decisión del RFC'});
+      assert.equal(modal.querySelector('.dialog-body').firstElementChild,card);
+      assert.equal(within(modal).getAllByRole('button',{name:decision}).length,1);
+      await user.click(within(card).getByRole('button',{name:decision}));
+      await user.type(within(modal).getByLabelText(/Motivo de la decisión/),'Diagnóstico y pieza revisados');
+      await user.click(within(modal).getByRole('button',{name:'Confirmar',exact:true}));
+      await waitFor(()=>assert.equal(db.tickets.find(t=>t.id===ticket.id).rfc.status,decision==='Autorizar RFC'?'Autorizado':'Rechazado'));
+      assert.equal(db.components.find(c=>c.id===component.id).status,decision==='Autorizar RFC'?'Reemplazado':'Disponible');
+      assert.equal(db.tickets.find(t=>t.id===ticket.id).closedByRfc,true);
+      await waitFor(()=>assert.equal(screen.queryByRole('button',{name:'Autorizar RFC'}),null));
+    }
+  }finally{cleanup();globalThis.fetch=oldFetch;}
 });
