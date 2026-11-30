@@ -278,7 +278,7 @@ test('roles UI01 navegación y rutas manuales respetan cada perfil',async()=>{
   const {emptyDatabase,mutateDatabase,visibleDatabase}=await import('../lib/campus/domain.js');
   const previousFetch=globalThis.fetch;
   try {
-    for(const role of ['requester','technician','warehouse','manager','chief','admin']){
+    for(const role of ['requester','technician','warehouse','manager','chief','admin','problem_manager']){
       cleanup();window.location.hash='';const db=emptyDatabase(true);
       const a=mutateDatabase(db,'local-admin','areas',null,{name:'Área UI roles',building:'A'});
       const profile=role==='admin'?db.users[0]:mutateDatabase(db,'local-admin','users',null,{uid:`ui-${role}`,name:`Persona ${role}`,email:`${role}@example.com`,role,active:true,scope:'areas',areaIds:[a.id]});
@@ -291,6 +291,13 @@ test('roles UI01 navegación y rutas manuales respetan cada perfil',async()=>{
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Tareas asignadas'})),role==='technician');
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Analíticas'})),['manager','chief','admin'].includes(role));
       assert.equal(Boolean(within(nav).queryByRole('link',{name:'Almacén'})),['warehouse','chief'].includes(role));
+      assert.equal(Boolean(within(nav).queryByRole('link',{name:'Problemas'})),role==='problem_manager');
+      assert.equal(Boolean(within(nav).queryByRole('link',{name:'Errores conocidos'})),['admin','chief','manager','technician'].includes(role));
+      if(role==='problem_manager'){
+        await screen.findByRole('heading',{name:'Gestión de problemas'});
+        assert.ok(screen.getByRole('button',{name:'Investigar problema'}));
+        assert.equal(within(nav).queryByRole('link',{name:'Solicitudes'}),null);
+      }
       if(role==='warehouse'){
         assert.equal(within(nav).queryByRole('link',{name:'Dashboard'}),null);
         assert.equal(within(nav).queryByRole('link',{name:'Equipos'}),null);
